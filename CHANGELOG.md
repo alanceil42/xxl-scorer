@@ -8,6 +8,11 @@ collect under "Unreleased".
 
 ## Unreleased
 
+
+## 1.15 - 2026-12-05
+
+Clearer labels, and the editor explains what only tooltips did.
+
 - Labels: capitalised (chips, marks, evolve lines and tags, editor choices, Settings), types
   as "Water / Flying" everywhere, one name per thing ("Evolve: Gain" in the column too, "Lv"
   for the level). A score from the game reads "In game: 1063", the computed one under it

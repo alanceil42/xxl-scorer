@@ -1,6 +1,6 @@
 {
 	"name": "xxl-scorer",
-	"version": "1.14",
+	"version": "1.15",
 	"description": "Pokémon GO showcase scorer: screenshots in, showcase points out. Runs in the browser.",
 	"license": "MIT",
 	"private": true,
