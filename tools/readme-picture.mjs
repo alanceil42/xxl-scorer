@@ -9,8 +9,13 @@
 // data's, so CP, HP and scores are ones a Pokémon of that species could have.
 //
 //   npm install --no-save --ignore-scripts playwright-core@<version in .github/workflows/ci.yml>
-//   node tools/readme-picture.mjs                                # Google Chrome installed
+//   npx playwright-core install --only-shell chromium            # once per playwright-core version
+//   node tools/readme-picture.mjs
 //   XXL_CHROME=/path/to/chromium node tools/readme-picture.mjs   # another Chromium
+//
+// By default Playwright's headless shell: a bare program without windows. The full Chromium
+// ("Google Chrome for Testing.app") is an app bundle that macOS registers when it runs, with
+// a profile in ~/Library and an entry in the notification settings.
 //
 // The game data is downloaded from PokeMiners,
 // or taken from XXL_GM_DIR (latest.json, i18n_english.json) when set. With pngquant on the
@@ -110,7 +115,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch(process.env.XXL_CHROME ? { executablePath: process.env.XXL_CHROME } : { channel: 'chrome' });
+const browser = await chromium.launch(process.env.XXL_CHROME ? { executablePath: process.env.XXL_CHROME } : {});
 
 // ---------- drawing ----------
 
