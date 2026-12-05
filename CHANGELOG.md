@@ -14,6 +14,8 @@ collect under "Unreleased".
   "Computed: 1061 ±2". The "ok" chip on every clean row is gone.
 - The editor says what only tooltips said, since phones have none: the row's rank, why it is
   a duplicate, and what "New best" and "Your best" mean.
+- Desktop: where the table is wider than the window, the evolve, name and type cells break into
+  lines, so the find and copy buttons are no longer cut off.
 
 
 ## 1.14 - 2026-11-26
