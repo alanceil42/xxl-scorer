@@ -420,9 +420,9 @@ export function markOf(sync, row) {
 
 /** What a mark says, in the list and the search: the chip's words and the search term. */
 export const MARKS = Object.freeze({
-	gone: { chip: 'not in the game', term: 'gone' },
-	evolved: { chip: 'evolved, scan again', term: 'evolved' },
-	unsure: { chip: 'not sure', term: 'unsure' },
+	gone: { chip: 'Not in the game', term: 'gone' },
+	evolved: { chip: 'Evolved, scan again', term: 'evolved' },
+	unsure: { chip: 'Not sure', term: 'unsure' },
 });
 
 /** Counts by mark, for the banner and the debug report. */

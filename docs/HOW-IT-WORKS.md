@@ -81,10 +81,10 @@ stitched by the tiles they share, in any order. A tile matches a row by its CP (
 and HP allow, where none was read), or as a later stage; names and the list's order only narrow
 the candidates. What is left:
 
-- a row with no tile is "not in the game", marked only when the tiles add up to the game's
+- a row with no tile is "Not in the game", marked only when the tiles add up to the game's
   count, each with its CP. Deleting is your tap (Select them, then Delete, with Undo).
-- a row whose tile shows a later stage: "evolved, scan again".
-- a tile that fits several rows leaves them "not sure", never gone or new.
+- a row whose tile shows a later stage: "Evolved, scan again".
+- a tile that fits several rows leaves them "Not sure", never gone or new.
 - a tile that fits no row is new: counted, with a search for their CPs (xxl&cp512,cp1480).
 
 

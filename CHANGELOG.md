@@ -8,6 +8,13 @@ collect under "Unreleased".
 
 ## Unreleased
 
+- Labels: capitalised (chips, marks, evolve lines and tags, editor choices, Settings), types
+  as "Water / Flying" everywhere, one name per thing ("Evolve: Gain" in the column too, "Lv"
+  for the level). A score from the game reads "In game: 1063", the computed one under it
+  "Computed: 1061 ±2". The "ok" chip on every clean row is gone.
+- The editor says what only tooltips said, since phones have none: the row's rank, why it is
+  a duplicate, and what "New best" and "Your best" mean.
+
 
 ## 1.14 - 2026-11-26
 

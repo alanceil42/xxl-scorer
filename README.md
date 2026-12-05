@@ -88,7 +88,7 @@ won't run JavaScript modules from `file://`.
    sorts by Newest, CP, Pokédex number, name, IVs or catch date too; pick the current one again
    to reverse it. Right after adding screenshots the list shows the newest first, so new and
    rescanned Pokémon are at the top, ready for their nickname; the button is tinted while the
-   list isn't sorted by score. The number at the start of each row (on phones, before "ok") is
+   list isn't sorted by score. The number at the start of each row (on phones, of its last line) is
    the Pokémon's place by score among those shown, whatever the order; the top ten are tinted.
    Search for a species to see how your Pokémon of it would rank in its showcase.
 4. **Search** narrows the list: a name, or the game's own search terms: `cp700-800`, `hp100-`,
@@ -104,8 +104,8 @@ won't run JavaScript modules from `file://`.
 6. **Sync → Copy the search** (`xxl`) when Pokémon were traded, transferred or evolved: paste
    it into the game's search, screenshot the whole list as you scroll (any order, overlap is
    fine) and add the screenshots. Rows the game no longer lists are marked
-   *not in the game* (**Select them**, then **Delete**; nothing goes without that tap), evolved
-   ones *evolved, scan again*; Pokémon new to the list are counted, with a search to scan them.
+   *Not in the game* (**Select them**, then **Delete**; nothing goes without that tap), evolved
+   ones *Evolved, scan again*; Pokémon new to the list are counted, with a search to scan them.
 
 The first time, the page downloads the text recognition engine (about 4 MB) and the game data
 (about 2 MB). After that it checks for new game data once a week.

@@ -395,11 +395,11 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark']]) {
 			await page.setInputFiles('#import', { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(file) });
 			await page.waitForFunction(() => document.querySelectorAll('#rows tr').length === 4);
 			const row = page.locator('#rows tr[data-id="mg"]');
-			assert.equal(await row.locator('.chip').textContent(), 'mega');
+			assert.equal(await row.locator('.chip').textContent(), 'Mega');
 			assert.match(await row.locator('.chip').getAttribute('title'), /^Mega evolved: .*back to normal/);
 			assert.match(await row.textContent(), /Fakeon/);
 			assert.doesNotMatch(await row.textContent(), /Mega Fakeon|\d m\b|IV /, 'the normal name, no IVs or size');
-			assert.match(await row.textContent(), /screenshot it again when it's back to normal/);
+			assert.match(await row.textContent(), /Screenshot it again when it's back to normal/);
 			assert.ok(await noSideScroll(page));
 			if (process.env.XXL_SHOTS) await page.screenshot({ path: `${process.env.XXL_SHOTS}/mega-${width}-${colorScheme}.png`, fullPage: true });
 			await row.click();
@@ -408,7 +408,7 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark']]) {
 			// Save without typing anything keeps it a mega row, without a score
 			await page.click('#ed-save');
 			await page.waitForFunction(() => !document.querySelector('#editor').open);
-			assert.equal(await row.locator('.chip').textContent(), 'mega');
+			assert.equal(await row.locator('.chip').textContent(), 'Mega');
 			assert.deepEqual(problems, []);
 		} finally {
 			await context.close();
@@ -486,12 +486,12 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 				assert.equal(await page.evaluate(() => document.querySelector('#editor').open), false);
 				await page.waitForSelector('#rows tr.has-evo[data-id="ev"] td.c-evo .evo-long');
 				assert.match(await ev.locator('.evo-long').textContent(), /^\+42 as Evolarge → 11\d\d · 400 candy$/);
-				assert.equal(await sm.locator('.evo-long').textContent(), 'about the same if evolved');
-				assert.equal(await page.locator('#rows tr[data-id="tm"] td.c-evo').textContent(), 'doesn\'t evolve', 'an XXL row of a species alone');
+				assert.equal(await sm.locator('.evo-long').textContent(), 'About the same if evolved');
+				assert.equal(await page.locator('#rows tr[data-id="tm"] td.c-evo').textContent(), 'Doesn\'t evolve', 'an XXL row of a species alone');
 			} else {
 				assert.equal(await chip('e2').isVisible(), false, 'the column says it on wider screens');
 				assert.equal(await ev.locator('.evo-short').textContent(), '+42 Evolarge');
-				assert.equal(await sm.locator('.evo-short').textContent(), 'same');
+				assert.equal(await sm.locator('.evo-short').textContent(), 'Same');
 				assert.equal(await page.isVisible('th[data-sort="gain"]'), true);
 			}
 			// the menu: what a showcase score turns on
@@ -503,8 +503,16 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 			await page.waitForFunction(() => document.querySelector('#sort > summary').title === 'Sort: Evolve: Gain, gains first');
 			assert.deepEqual((await ids(page)).slice(0, 3), ['e2', 'ev', 'sm'], 'e2 sits lower in the band: the larger gain');
 			assert.equal(await page.getAttribute('#sort > summary', 'title'), 'Sort: Evolve: Gain, gains first');
-			assert.deepEqual(await ev.locator('.tag').allTextContents(), ['new best Evolarge', 'your best Evolet']);
+			assert.deepEqual(await ev.locator('.tag').allTextContents(), ['New best Evolarge', 'Your best Evolet']);
 			assert.deepEqual(await page.locator('#rows tr[data-id="e2"] td.c-evo .tag').allTextContents(), [], 'only one new best per target');
+			// what the tags and the rank mean, in the editor: the phone has no tooltips
+			await page.click('#rows tr[data-id="ev"] .c-name');
+			await page.waitForSelector('#editor[open]');
+			assert.match(await page.textContent('#ed-evo'), /New best Evolarge: Evolved, it would score more than every Evolarge in this list/);
+			assert.match(await page.textContent('#ed-evo'), /Your best Evolet: Your highest-scoring Evolet in this list/);
+			assert.match(await page.textContent('#ed-issues'), /^\d+(st|nd|rd|th) by score in this list/);
+			await page.click('#editor button[value="cancel"]');
+			await page.waitForFunction(() => !document.querySelector('#editor').open);
 			assert.equal(await chip('e2').count(), 0, 'no chip in the Evolve sorts');
 			assert.ok(await noSideScroll(page));
 			if (process.env.XXL_SHOTS) await page.screenshot({ path: `${process.env.XXL_SHOTS}/evolve-${width}-${colorScheme}.png`, fullPage: true });
@@ -525,7 +533,7 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 			await page.fill('#search', '');
 			// the editor lists what evolving would give
 			await page.click('#rows tr[data-id="ev"]');
-			assert.match(await page.textContent('#ed-evo'), /^Evolarge 1115\.8 ± 0\.5 \(\+41\.7\) · 400 candy$/);
+			assert.match(await page.textContent('#ed-evo li:first-child'), /^Evolarge 1115\.8 ± 0\.5 \(\+41\.7\) · 400 candy$/);
 			if (process.env.XXL_SHOTS) await page.screenshot({ path: `${process.env.XXL_SHOTS}/evolve-${width}-${colorScheme}-editor.png` });
 			await page.click('#editor button[value="cancel"]');
 			await page.waitForFunction(() => !document.querySelector('#editor').open);
@@ -543,8 +551,8 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 			assert.match(await page.textContent('#ed-issues'), /Evolved from Evolet 1074/);
 			assert.equal(await page.isVisible('#ed-evo-wrap'), false, 'the last stage');
 			const end = page.locator(`#rows tr[data-id="${next.id}"] td.c-evo`);
-			assert.equal(await end.textContent(), 'fully evolved already');
-			assert.deepEqual(await page.locator('#rows tr[data-id="e2"] td.c-evo .tag').allTextContents(), ['your best Evolet'], 'the new Evolarge beats it; e2 is the only Evolet left');
+			assert.equal(await end.textContent(), 'Fully evolved');
+			assert.deepEqual(await page.locator('#rows tr[data-id="e2"] td.c-evo .tag').allTextContents(), ['Your best Evolet'], 'the new Evolarge beats it; e2 is the only Evolet left');
 			await page.click('#editor button[value="cancel"]');
 			await page.waitForFunction(() => !document.querySelector('#editor').open);
 			// the toast goes by itself
@@ -715,8 +723,8 @@ test('at 375 px: a list sync\'s marks and notices, the rows not in the game sele
 		await page.waitForSelector('#rows tr >> nth=2');
 
 		// the marks beside the status, why in the editor
-		assert.equal(await page.textContent('tr[data-id="mf"] .chip.mark'), 'not in the game');
-		assert.equal(await page.textContent('tr[data-id="fk"] .chip.mark'), 'evolved, scan again');
+		assert.equal(await page.textContent('tr[data-id="mf"] .chip.mark'), 'Not in the game');
+		assert.equal(await page.textContent('tr[data-id="fk"] .chip.mark'), 'Evolved, scan again');
 		assert.equal(await page.locator('tr[data-id="tm"] .chip.mark').count(), 0);
 		await page.click('tr[data-id="fk"] .c-name');
 		await page.waitForSelector('#editor[open]');
@@ -849,7 +857,7 @@ test('a row that can\'t be scored, a hostile backup, a failed import, copying wi
 		await boot(page);
 		await page.waitForSelector('#rows tr >> nth=1');
 		assert.deepEqual((await ids(page)).sort(), ['bad', 'tm'], 'both rows listed');
-		assert.equal(await page.textContent('tr[data-id="bad"] .chip'), 'check');
+		assert.equal(await page.textContent('tr[data-id="bad"] .chip'), 'Check');
 		await page.click('tr[data-id="bad"] .c-name');
 		await page.waitForSelector('#editor[open]');
 		assert.match(await page.textContent('#ed-issues'), /can't be scored/);
@@ -862,7 +870,7 @@ test('a row that can\'t be scored, a hostile backup, a failed import, copying wi
 			buffer: Buffer.from(JSON.stringify({ app: 'xxl-scorer', v: 1, rows: [evil] })) });
 		await page.waitForSelector('tr[data-id="ev"]');
 		assert.match(await page.textContent('tr[data-id="ev"] .c-name'), /Fakeon/);
-		assert.equal(await page.textContent('tr[data-id="ev"] .chip'), 'ok');
+		assert.equal(await page.locator('tr[data-id="ev"] .chip').count(), 0, 'no chip on a row without a problem');
 
 		// storage refusing the rows: the import says so
 		await page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new Error('disk full'); }; });
@@ -924,7 +932,7 @@ for (const where of ['worker', 'page']) {
 			assert.deepEqual(loaded.filter(u => !u.startsWith(base) && !/^(data|blob):/.test(u)), [], 'nothing from elsewhere, PokeMiners included');
 			assert.ok(page.workers().length > 0 && page.workers().every(w => w.url().startsWith('blob:')), page.workers().map(w => w.url()).join(', '));
 			// the reading went through: a row to check, or a note that nothing could be read
-			assert.match(await page.textContent('main') + await page.textContent('#banners'), /Species not read|Could not read|check/);
+			assert.match(await page.textContent('main') + await page.textContent('#banners'), /Species not read|Could not read|Check/);
 			// how long it took: a line under the footer, not a banner to dismiss
 			assert.match(await page.textContent('#stats'), /^1 screenshot read in \d+\.\d s\.$/);
 			assert.equal(await page.isVisible('#stats'), true);

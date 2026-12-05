@@ -50,7 +50,7 @@
 							<input type="file" id="import" accept="application/json,.json" hidden>
 							Import
 						</label>
-						<p class="muted small">Last export: <span id="export-status">never</span></p>
+						<p class="muted small">Last export: <span id="export-status">Never</span></p>
 						<p class="menu-head small"><strong>Sync with the game</strong></p>
 						<p class="muted small">Find Pokémon you no longer have.</p>
 						<button class="btn" id="sync-copy" type="button">Copy the search</button>
@@ -60,7 +60,7 @@
 				<button class="btn small icon" id="settings-btn" type="button" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="vendor/lucide/icons.svg#settings"/></svg></button>
 			</div>
 		</div>
-		<p class="tag" id="mode-line" hidden><button type="button" class="mode-chip" id="mode-chip" title="XXS mode: the smallest showcase, lowest score wins. Tap to switch back.">XXS mode</button>the lowest score wins</p>
+		<p class="tag" id="mode-line" hidden><button type="button" class="mode-chip" id="mode-chip" title="XXS mode: the smallest showcase, lowest score wins. Tap to switch back.">XXS mode</button>Lowest score wins</p>
 	</header>
 	<!-- Action row and search: one row each on a phone, side by side on a wider screen.
 	     In select mode the select tools take the action row's place, and the whole bar stays
@@ -121,7 +121,7 @@
 			the lowest wins; how the game would really score them is a guess until such a showcase happens.</p>
 		<dl class="facts">
 			<dt>Game language</dt><dd>English <span class="muted">(more need a rules file, see the README)</span></dd>
-			<dt>Game data</dt><dd id="gm-status">not loaded</dd>
+			<dt>Game data</dt><dd id="gm-status">Not loaded</dd>
 			<dt>Stored here</dt><dd id="store-status">–</dd>
 		</dl>
 		<label class="field">Name to copy
@@ -171,12 +171,12 @@
 						<th scope="col" class="c-rank c-num"><span class="sr">Rank</span></th>
 						<th scope="col" class="c-thumb"><span class="sr">Picture</span></th>
 						<th scope="col" data-sort="score" class="c-num">Score</th>
-						<th scope="col" data-sort="gain" class="c-evo">Evolve gain</th>
+						<th scope="col" data-sort="gain" class="c-evo">Evolve: Gain</th>
 						<th scope="col" data-sort="name">Pokémon</th>
 						<th scope="col" data-sort="cp" class="c-num">CP</th>
 						<th scope="col" data-sort="types">Type</th>
 						<th scope="col" data-sort="iv" class="c-num">IVs</th>
-						<th scope="col" data-sort="level" class="c-num">Lvl</th>
+						<th scope="col" data-sort="level" class="c-num">Lv</th>
 						<th scope="col" data-sort="height" class="c-num">Height</th>
 						<th scope="col" data-sort="weight" class="c-num">Weight</th>
 						<th scope="col" data-sort="caught">Caught</th>
@@ -213,7 +213,7 @@
 				<label>Attack IV <input id="ed-a" inputmode="numeric"></label>
 				<label>Defense IV <input id="ed-d" inputmode="numeric"></label>
 				<label>HP IV <input id="ed-s" inputmode="numeric"></label>
-				<label>XXL <select id="ed-xxl"><option value="">from height</option><option value="1">yes</option><option value="0">no</option></select></label>
+				<label>XXL <select id="ed-xxl"><option value="">From height</option><option value="1">Yes</option><option value="0">No</option></select></label>
 				<label>Caught <input id="ed-caught"></label>
 				<label>Score in game <input id="ed-ingame" inputmode="numeric" placeholder="Tuesdays"></label>
 			</div>
@@ -279,9 +279,9 @@
 			</ol>
 			<p>The rows then show:</p>
 			<ul class="help-tips">
-				<li><em>not in the game</em>: <em>Select them</em>, then <em>Delete</em>.</li>
-				<li><em>evolved, scan again</em>: the magnifier finds it as what it evolved into; a new screenshot replaces the row.</li>
-				<li><em>not sure</em>: the list could mean several rows.</li>
+				<li><em>Not in the game</em>: <em>Select them</em>, then <em>Delete</em>.</li>
+				<li><em>Evolved, scan again</em>: the magnifier finds it as what it evolved into; a new screenshot replaces the row.</li>
+				<li><em>Not sure</em>: the list could mean several rows.</li>
 			</ul>
 			<p>Pokémon the game has and this list doesn't are counted, with a search to scan them. Nothing is deleted without your tap.</p>
 			<h3 id="help-evolve">Evolving</h3>
