@@ -533,7 +533,7 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 			await page.fill('#search', '');
 			// the editor lists what evolving would give
 			await page.click('#rows tr[data-id="ev"]');
-			assert.match(await page.textContent('#ed-evo'), /^Evolarge 1115\.8 ± 0\.5 \(\+41\.7\) · 400 candy$/);
+			assert.match(await page.textContent('#ed-evo li:first-child'), /^Evolarge 1115\.8 ± 0\.5 \(\+41\.7\) · 400 candy$/);
 			if (process.env.XXL_SHOTS) await page.screenshot({ path: `${process.env.XXL_SHOTS}/evolve-${width}-${colorScheme}-editor.png` });
 			await page.click('#editor button[value="cancel"]');
 			await page.waitForFunction(() => !document.querySelector('#editor').open);
