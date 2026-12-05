@@ -121,7 +121,7 @@ test('the other K changes: 1.55 to 1.75 loses, 2.00 to 1.55 gains most; the top 
 	// about the same: the same K
 	const same = predictEvolve(ev('EVENLY', 1.1, 14), ctx);
 	assert.equal(same.kind, 'same', String(same.best.gain));
-	assert.equal(gainText(same), 'about the same if evolved');
+	assert.equal(gainText(same), 'About the same if evolved');
 	assert.equal(gainKey(same), 0);
 });
 
@@ -184,7 +184,7 @@ test('sort "Evolve: Gain": gains largest first, about the same, losses, then row
 	assert.equal(SORTS.gain.dirs[-1], 'gains first');
 });
 
-test('the end of a family: "fully evolved already" for a last stage, "doesn\'t evolve" alone', () => {
+test('the end of a family: "Fully evolved" for a last stage, "Doesn\'t evolve" alone', () => {
 	assert.equal(evolveEnd(ev('BIGBEAR', 3.2, 230), ctx), 'final');
 	assert.equal(evolveEnd(ev('TOPDOG', 1.9, 90), ctx), 'final', 'the end of a chain');
 	assert.equal(evolveEnd(ev('LONER', 1.6, 15), ctx), 'single');
@@ -193,8 +193,8 @@ test('the end of a family: "fully evolved already" for a last stage, "doesn\'t e
 	assert.equal(evolveEnd(ev('LONER', 1.2, 10), ctx), null, 'not XXL');
 	assert.equal(evolveEnd({ ...ev('LONER', 1.6, 15), mega: true }, ctx), null, 'mega');
 	assert.equal(evolveEnd(ev('LONER', 1.6, 15), null), null, 'no game data yet');
-	assert.equal(endText('final'), 'fully evolved already');
-	assert.equal(endText('single'), 'doesn\'t evolve');
+	assert.equal(endText('final'), 'Fully evolved');
+	assert.equal(endText('single'), 'Doesn\'t evolve');
 	assert.equal(endText(null), null);
 });
 

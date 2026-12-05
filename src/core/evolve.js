@@ -188,10 +188,10 @@ export function evolveEnd(e, ctx) {
 	return evolvedInto(ctx.gm).has(e.id) ? 'final' : 'single';
 }
 
-/** evolveEnd's words: "fully evolved already", "doesn't evolve". */
-export const endText = k => (k === 'final' ? 'fully evolved already' : k === 'single' ? 'doesn\'t evolve' : null);
+/** evolveEnd's words: "Fully evolved", "Doesn't evolve". */
+export const endText = k => (k === 'final' ? 'Fully evolved' : k === 'single' ? 'Doesn\'t evolve' : null);
 
-/** The key the "Evolve gain" sort and the gain column use: the best gain, 0 when about the same. */
+/** The key the "Evolve: Gain" sort and column use: the best gain, 0 when about the same. */
 export const gainKey = p => (!p ? null : p.kind === 'same' ? 0 : p.best.gain);
 
 /** IVs known for sure: from the bars or typed in, not one of several sets CP and HP allow. */
@@ -294,10 +294,10 @@ export function wayText(t) {
 /** A target's name with its form ("Persian Alola"). */
 export const targetName = t => `${t.name}${t.formName ? ' ' + t.formName : ''}`;
 
-/** The row's line: "+42 as Bewear · 400 candy", "−84 if evolved", "about the same if evolved". */
+/** The row's line: "+42 as Bewear · 400 candy", "−84 if evolved", "About the same if evolved". */
 export function gainText(p) {
 	if (!p) return null;
-	if (p.kind === 'same') return 'about the same if evolved';
+	if (p.kind === 'same') return 'About the same if evolved';
 	const g = Math.round(p.best.gain);
 	if (p.kind === 'loss') return `−${-g} if evolved`;
 	const way = wayText(p.best);

@@ -57,6 +57,7 @@ const state = {
 	sort: { key: 'score', dir: -1 },	// not stored: a visit starts by score
 	search: null,	// predicate from compileSearch, null = show all
 	shown: [],	// ids of the rows on screen, for select mode's All
+	ranks: new Map(),	// id → place in the list on screen, for the editor's rank line
 	busy: false,
 	run: null,	// the screenshot queue while it runs (addFiles)
 	pendingDup: [],	// [{row, existing}]
@@ -162,7 +163,7 @@ async function showBuild() {
 }
 
 async function loadData(force) {
-	setStatus('#gm-status', 'loading…');
+	setStatus('#gm-status', 'Loading…');
 	try {
 		const { gm, text, info } = await loadGameData(state.config, { force });
 		state.ctx = makeContext(gm, text);
@@ -480,6 +481,7 @@ function render() {
 	// sorted by "Score if evolved", the rank is the place each would take once evolved
 	const ranks = scoreRanks(list, MODES[state.mode].best, key === 'after' ? afterKey : undefined);
 	for (const x of list) x.rank = ranks.get(x.row.id);
+	state.ranks = ranks;
 	for (const th of document.querySelectorAll('th[data-sort]')) {
 		th.setAttribute('aria-sort', th.dataset.sort === key ? (dir > 0 ? 'ascending' : 'descending') : 'none');
 	}
@@ -491,12 +493,13 @@ function render() {
 
 /**
  * Each item's prediction (x.evo, also cached for the sort and the search), x.end for an XXL row
- * with nothing to evolve into ("fully evolved already", "doesn't evolve"), and the quiet tags:
- * "new best Bewear" on the one row whose prediction beats every Bewear in the list (or there is
+ * with nothing to evolve into ("Fully evolved", "Doesn't evolve"), and the quiet tags:
+ * "New best Bewear" on the one row whose prediction beats every Bewear in the list (or there is
  * none) by the most, since only one of several candidates can become the best; once it is
- * evolved, the next one gets the tag if it still beats it. "your best Stufful" where this row is
+ * evolved, the next one gets the tag if it still beats it. "Your best Stufful" where this row is
  * the best of its own species, whose showcase entry evolving gives up. Tags only on rows with a
- * gain. items: all rows, not only those shown.
+ * gain; each {text, why}: why is its tooltip and its line in the editor. items: all rows, not
+ * only those shown.
  */
 function evolveTags(items) {
 	const best = new Map();
@@ -519,9 +522,15 @@ function evolveTags(items) {
 	for (const x of items) {
 		if (!x.evo || x.evo.kind !== 'gain') continue;
 		const t = x.evo.best;
-		if (top.get(key(t.id, t.form)) === x) x.tags.push(`new best ${targetName(t)}`);
+		if (top.get(key(t.id, t.form)) === x) {
+			const n = targetName(t);
+			x.tags.push({ text: `New best ${n}`, why: `Evolved, it would score more than every ${n} in this list; of the rows that would, this one by the most.` });
+		}
 		const own = rowScore(x.e);
-		if (own != null && own >= best.get(key(x.e.id, x.e.form))) x.tags.push(`your best ${x.e.name}${x.e.formName ? ' ' + x.e.formName : ''}`);
+		if (own != null && own >= best.get(key(x.e.id, x.e.form))) {
+			const n = `${x.e.name}${x.e.formName ? ' ' + x.e.formName : ''}`;
+			x.tags.push({ text: `Your best ${n}`, why: `Your highest-scoring ${n} in this list: evolved, it no longer enters ${n} showcases.` });
+		}
 	}
 }
 
@@ -535,7 +544,7 @@ function evolveTags(items) {
 const drawn = new Map();
 
 /** Everything renderRow reads: when any of it changes, the row is drawn again. */
-const drawnFrom = ({ row, e, dup, evo, end, tags }) => [evolveSorted(), e, row.thumb, dup, rowMark(row), state.selecting, state.selected.has(row.id), state.findNext === row.id, state.nameTemplate, evo, end, (tags || []).join('|'), evo ? rowScore(e) : null];
+const drawnFrom = ({ row, e, dup, evo, end, tags }) => [evolveSorted(), e, row.thumb, dup, rowMark(row), state.selecting, state.selected.has(row.id), state.findNext === row.id, state.nameTemplate, evo, end, (tags || []).map(t => t.text).join('|'), evo ? rowScore(e) : null];
 
 function renderRows(list) {
 	const nodes = list.map(x => {
@@ -562,12 +571,15 @@ function renderRows(list) {
  * shown, and that must not draw them all again.
  */
 function setRank(node, rank) {
-	const b = node.querySelector('.rank'), text = rank ? String(rank) : '';
-	if (b.textContent === text) return;
+	const b = node.querySelector('.rank'), text = rank ? String(rank) : '', title = rank ? rankText(rank) : '';
+	if (b.textContent === text && b.title === title) return;
 	b.textContent = text;
 	b.classList.toggle('top', rank <= TOP);
-	b.title = rank ? `${ordinal(rank)} by score in this list` : '';
+	b.title = title;
 }
+
+/** The rank's words, in its tooltip and the editor: sorted by Evolve: Score, the place once evolved. */
+const rankText = rank => `${ordinal(rank)} by ${state.sort.key === 'after' ? 'Evolve: Score' : 'score'} in this list`;
 
 // ---------- sort menu ----------
 
@@ -618,8 +630,8 @@ function scoreCell(e) {
 	const sc = e.score;
 	const calc = sc ? [el('span', { class: 'score', title: sc.hi != null ? RANGE_TITLE : null }, scoreText(sc)), el('span', { class: 'pm' }, `±${bandText(sc)}`)] : null;
 	if (e.inGame == null) return calc || ['–'];
-	return [el('span', { class: 'score', title: 'Score shown in game, entered by hand' }, String(e.inGame)), el('span', { class: 'pm' }, 'game'),
-		sc ? el('div', { class: 'pm', title: 'Computed score' }, `calc ${scoreText(sc)}${sc.hi != null ? ' ±' + bandText(sc) : ''}`) : null];
+	return [el('span', { class: 'pm' }, 'In game: '), el('span', { class: 'score', title: 'Score shown in game, entered by hand' }, String(e.inGame)),
+		sc ? el('div', { class: 'pm', title: 'Score computed from the screenshots' }, `Computed: ${scoreText(sc)}${sc.hi != null ? ' ±' + bandText(sc) : ''}`) : null];
 }
 
 /**
@@ -636,9 +648,9 @@ const ordinal = n => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st',
 
 /**
  * The evolve gain: on a phone a line of its own under the score ("+42 as Bewear → 1117 · 400
- * candy", "−84 if evolved", "about the same if evolved"), on a wider screen a column ("+42
+ * candy", "−84 if evolved", "About the same if evolved"), on a wider screen a column ("+42
  * Bewear"), the score it would end with in the tooltip. An XXL row with nothing to evolve into
- * says so ("fully evolved already", "doesn't evolve"); nothing for a row not predicted.
+ * says so ("Fully evolved", "Doesn't evolve"); nothing for a row not predicted.
  */
 /** Sorted by one of the Evolve sorts: the rows show what evolving would do. */
 const evolveSorted = () => EVOLVE_SORTS.includes(state.sort.key);
@@ -665,34 +677,41 @@ function gainChip(id, evo) {
 function evoCell(e, evo, tags, end) {
 	if (!evo) {
 		const t = endText(end);
-		return el('td', { class: `c-evo${t ? ' end' : ''}`, 'data-label': 'Evolve gain' },
+		return el('td', { class: `c-evo${t ? ' end' : ''}`, 'data-label': 'Evolve: Gain' },
 			t);
 	}
 	const g = Math.round(evo.best.gain);
 	const after = rowScore(e) + evo.best.gain;
-	const short = evo.kind === 'gain' ? `+${g} ${targetName(evo.best)}` : evo.kind === 'loss' ? `−${-g}` : 'same';
+	const short = evo.kind === 'gain' ? `+${g} ${targetName(evo.best)}` : evo.kind === 'loss' ? `−${-g}` : 'Same';
 	const long = evo.kind === 'gain' ? gainText(evo).replace(` as ${targetName(evo.best)}`, `$& → ${Math.round(after)}`) : gainText(evo);
 	const title = evo.targets.slice(0, 4).map(t => `${targetName(t)}: ${t.gain >= 0 ? '+' : '−'}${Math.abs(t.gain).toFixed(1)} ± ${t.band.toFixed(1)}`).join('\n') +
-		(evo.kind === 'gain' ? `\nScore if evolved: ${after.toFixed(1)}` : '');
-	return el('td', { class: `c-evo ${evo.kind}`, 'data-label': 'Evolve gain', title },
+		(evo.kind === 'gain' ? `\nEvolve: Score ${after.toFixed(1)}` : '');
+	return el('td', { class: `c-evo ${evo.kind}`, 'data-label': 'Evolve: Gain', title },
 		el('span', { class: 'evo-long' }, long), el('span', { class: 'evo-short' }, short),
-		...tags.map(t => el('span', { class: 'tag' }, t)));
+		...tags.map(t => el('span', { class: 'tag', title: t.why }, t.text)));
 }
+
+/** The game data's "WATER/FLYING" as the list shows it: "Water / Flying". */
+const typeText = t => (t ? t.split('/').map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' / ') : '');
+
+/** The duplicate chip's tooltip, and its line in the editor. */
+const DUP_WHY = 'Duplicate: same species, catch date, height and weight as another row';
 
 function renderRow({ row, e, dup, evo, end, tags }) {
 	// no appraisal and several IV sets fit: the one used is a guess, so none is shown
 	const ivs = e.score && e.score.hi != null ? '?' : e.ivs ? `${e.ivs.a}/${e.ivs.d}/${e.ivs.s}` : '–';
-	const status = dup ? el('span', { class: 'chip dup', title: 'Same species, catch date, height and weight as another row' }, 'duplicate')
-		: e.mega ? el('span', { class: 'chip check', title: problems(e).map(i => i.msg).join('\n') }, 'mega')
-		: problems(e).length ? el('span', { class: 'chip check', title: problems(e).map(i => i.msg).join('\n') }, 'check')
-			: el('span', { class: 'chip ok' }, 'ok');
+	// a row without a problem shows no chip: an "ok" on nearly every row said nothing
+	const status = dup ? el('span', { class: 'chip dup', title: DUP_WHY }, 'Duplicate')
+		: e.mega ? el('span', { class: 'chip check', title: problems(e).map(i => i.msg).join('\n') }, 'Mega')
+		: problems(e).length ? el('span', { class: 'chip check', title: problems(e).map(i => i.msg).join('\n') }, 'Check')
+			: null;
 	// the last list sync's mark, beside the status: why in the tooltip and the editor
 	const m = rowMark(row);
 	const mark = m && MARKS[m.k] ? el('span', { class: `chip mark ${m.k}`, title: m.why }, MARKS[m.k].chip) : null;
 	// one span per item so a line never breaks inside "2.30 m"
 	// a mega evolved Pokémon's IVs and sizes aren't known: what to do instead (phones show no tooltip)
-	const meta = (e.mega ? [e.types.replace('/', ' / '), 'screenshot it again when it\'s back to normal']
-		: [e.cp != null ? `CP ${e.cp}` : null, e.types.replace('/', ' / '), `IV ${ivs}`, e.levels ? `Lv ${levelText(e)}` : null, `${fmt(e.height_m)} m`, `${fmt(e.weight_kg)} kg`]).filter(Boolean)
+	const meta = (e.mega ? [typeText(e.types), 'Screenshot it again when it\'s back to normal']
+		: [e.cp != null ? `CP ${e.cp}` : null, typeText(e.types), `IVs ${ivs}`, e.levels ? `Lv ${levelText(e)}` : null, `${fmt(e.height_m)} m`, `${fmt(e.weight_kg)} kg`]).filter(Boolean)
 		.flatMap((t, i) => [i ? ' · ' : null, el('span', { class: 'nw' }, t)]);
 	const sel = state.selecting && state.selected.has(row.id);
 	// In select mode the find and copy buttons stay, dimmed and out of reach (a tap marks the
@@ -713,7 +732,7 @@ function renderRow({ row, e, dup, evo, end, tags }) {
 		el('td', { class: 'c-name name' }, e.name || e.id || '?', e.formName ? el('small', {}, ` ${e.formName}`) : null,
 			e.xxl ? el('span', { class: 'xxl' }, 'XXL') : e.xxs ? el('span', { class: 'xxl' }, 'XXS') : null, el('div', { class: 'mobile-meta' }, meta)),
 		el('td', { class: 'c-meta c-num', 'data-label': 'CP' }, e.cp ?? '–'),
-		el('td', { class: 'c-meta', 'data-label': 'Type' }, e.types.replace('/', ' / ').toLowerCase()),
+		el('td', { class: 'c-meta', 'data-label': 'Type' }, typeText(e.types)),
 		el('td', { class: 'c-meta c-num', 'data-label': 'IVs' }, ivs),
 		el('td', { class: 'c-meta c-num', 'data-label': 'Level', title: e.levels ? 'The HP fits these levels: type the CP to settle it' : null }, levelText(e) ?? '–'),
 		el('td', { class: 'c-meta c-num', 'data-label': 'Height' }, `${fmt(e.height_m)} m`),
@@ -943,23 +962,32 @@ function openEditor(id) {
 	$('#ed-score').textContent = e.score && e.score.hi != null
 		? `${scoreText(e.score)} ± ${bandText(e.score)}  (${Math.floor(e.score.lo)} to ${Math.ceil(e.score.hi)}: the IVs aren't known, pick them below)`
 		: e.score
-		? `${e.score.total.toFixed(1)} ± ${e.score.band.toFixed(1)}  (height ${e.score.hPart.toFixed(1)} + weight ${e.score.wPart.toFixed(1)} + IV ${e.score.ivPart.toFixed(1)} + XXL ${e.score.bonus})`
+		? `${e.score.total.toFixed(1)} ± ${e.score.band.toFixed(1)}  (Height ${e.score.hPart.toFixed(1)} + Weight ${e.score.wPart.toFixed(1)} + IV ${e.score.ivPart.toFixed(1)} + XXL ${e.score.bonus})`
 		: 'No score yet: see below';
-	const from = row.evolvedFrom ? [el('li', { class: 'info' }, `Evolved from ${row.evolvedFrom.name} ${row.evolvedFrom.score}`)] : [];
+	// what the row says only in tooltips (the phone has none) is said here, the row's tap
+	const all = evaluated().filter(x => x.e);
+	evolveTags(all);
+	const item = all.find(x => x.row.id === id) || {};
+	const rank = state.ranks.get(id);
+	const from = rank ? [el('li', { class: 'info' }, rankText(rank))] : [];
+	if (item.dup) from.push(el('li', {}, DUP_WHY));
+	if (row.evolvedFrom) from.push(el('li', { class: 'info' }, `Evolved from ${row.evolvedFrom.name} ${row.evolvedFrom.score}`));
 	const m = rowMark(row);
 	if (m) from.push(el('li', { class: m.k === 'unsure' ? 'info' : null }, `List sync: ${m.why}`));
 	$('#ed-issues').replaceChildren(...from, ...e.issues.map(i => el('li', { class: i.info ? 'info' : null }, i.msg)));
-	// every species it can evolve into: the score then, ± and gain, and what it takes
+	// every species it can evolve into: the score then, ± and gain, and what it takes; then the
+	// row's tags with what they mean
 	const evo = evolveOf(e, state.ctx);
 	$('#ed-evo-wrap').hidden = !evo;
 	$('#ed-evo').replaceChildren(...(evo ? evo.targets.map(t => el('li', {},
 		el('b', {}, targetName(t)), ` ${t.total.toFixed(1)} ± ${t.band.toFixed(1)} `,
 		el('span', { class: `gain ${t.gain > t.band ? 'up' : t.gain < -t.band ? 'down' : ''}` }, `(${t.gain >= 0 ? '+' : '−'}${Math.abs(t.gain).toFixed(1)})`),
-		...wayText(t).map(w => ` · ${w}`))) : []));
+		...wayText(t).map(w => ` · ${w}`))) : []),
+		...(item.tags || []).map(t => el('li', {}, el('b', {}, t.text), `: ${t.why}`)));
 	$('#ed-species').value = e.name || r.species || '';
 	$('#ed-form-sel').replaceChildren(
-		el('option', { value: '' }, 'automatic'),
-		...e.forms.map(f => el('option', { value: f === '' ? '-' : f, selected: ed.form != null && ed.form === f }, formLabel(f) || 'normal')));
+		el('option', { value: '' }, 'Automatic'),
+		...e.forms.map(f => el('option', { value: f === '' ? '-' : f, selected: ed.form != null && ed.form === f }, formLabel(f) || 'Normal')));
 	const val = (k, fallback) => ed[k] ?? fallback ?? '';
 	// the values as used (repaired or corrected ones included); saving records them as edits
 	$('#ed-cp').value = val('cp', e.cp);
@@ -980,7 +1008,7 @@ function openEditor(id) {
 	$('#ed-cands-wrap').hidden = cands.length < 2;
 	$('#ed-cands').replaceChildren(...cands.map(c => el('li', {},
 		el('button', { type: 'button', onclick: () => { $('#ed-a').value = c.a; $('#ed-d').value = c.d; $('#ed-s').value = c.s; } },
-			`${c.a}/${c.d}/${c.s} L${c.level}`))));
+			`${c.a}/${c.d}/${c.s} Lv ${c.level}`))));
 	$('#editor').showModal();
 	// focus the title, not the first input: no keyboard sliding up over the details on phones
 	$('#ed-title').focus({ preventScroll: true });
@@ -1364,11 +1392,11 @@ function renderSettings() {
 		const date = i.changed ? new Date(i.changed).toLocaleDateString() : '?';
 		const checked = i.checked ? new Date(i.checked).toLocaleString() : '?';
 		setStatus('#gm-status', `${n} species from ${i.source}, changed ${date}, checked ${checked}${i.error ? ` (last check failed: ${i.error})` : ''}`);
-	} else if (i && i.error) setStatus('#gm-status', `not loaded: ${i.error}`);
+	} else if (i && i.error) setStatus('#gm-status', `Not loaded: ${i.error}`);
 	setStatus('#store-status', `${state.rows.length} Pokémon`);
 	const ticked = state.selecting ? state.selected.size : 0;
 	setStatus('#debug-scope', ticked ? `the ${ticked} ticked Pokémon` : `all ${state.rows.length} Pokémon`);
-	setStatus('#export-status', state.lastExport ? new Date(state.lastExport).toLocaleString() : 'never');
+	setStatus('#export-status', state.lastExport ? new Date(state.lastExport).toLocaleString() : 'Never');
 	const sample = state.ctx && state.rows.length ? evaluateRow(state.rows[0].reading, state.ctx, state.rows[0].edits) : { name: 'Chansey', ivs: { a: 15, d: 14, s: 14 }, level: 20, xxl: true, score: { total: 1104.6 } };
 	const n = formatName(state.nameTemplate, nameValues(sample));
 	setStatus('#name-example', `${n.text}${n.tooLong ? ` (${n.length} characters: too long for the game)` : ''}`);

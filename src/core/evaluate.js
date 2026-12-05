@@ -144,7 +144,7 @@ export function evaluate(reading, ctx, edits = {}) {
 		.sort((a, b) => b.typesMatch - a.typesMatch || a.cpForced - b.cpForced || b.cpExact - a.cpExact || a.best - b.best);
 	let pick = withHits[0] || tried.find(t => t.plausible) || tried[0];
 	if (withHits.length > 1 && sameRank(withHits[1], withHits[0]) && edits.form == null) {
-		issues.push({ code: 'form', msg: `Form unclear: ${withHits.map(t => formLabel(t.form) || 'normal').join(' / ')}` });
+		issues.push({ code: 'form', msg: `Form unclear: ${withHits.map(t => formLabel(t.form) || 'Normal').join(' / ')}` });
 	}
 	res.form = pick.form;
 	res.formName = formLabel(pick.form);
