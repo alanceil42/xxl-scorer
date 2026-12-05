@@ -487,7 +487,7 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 				await page.waitForSelector('#rows tr.has-evo[data-id="ev"] td.c-evo .evo-long');
 				assert.match(await ev.locator('.evo-long').textContent(), /^\+42 as Evolarge → 11\d\d · 400 candy$/);
 				assert.equal(await sm.locator('.evo-long').textContent(), 'About the same if evolved');
-				assert.equal(await page.locator('#rows tr[data-id="tm"] td.c-evo').textContent(), 'doesn\'t evolve', 'an XXL row of a species alone');
+				assert.equal(await page.locator('#rows tr[data-id="tm"] td.c-evo').textContent(), 'Doesn\'t evolve', 'an XXL row of a species alone');
 			} else {
 				assert.equal(await chip('e2').isVisible(), false, 'the column says it on wider screens');
 				assert.equal(await ev.locator('.evo-short').textContent(), '+42 Evolarge');
@@ -932,7 +932,7 @@ for (const where of ['worker', 'page']) {
 			assert.deepEqual(loaded.filter(u => !u.startsWith(base) && !/^(data|blob):/.test(u)), [], 'nothing from elsewhere, PokeMiners included');
 			assert.ok(page.workers().length > 0 && page.workers().every(w => w.url().startsWith('blob:')), page.workers().map(w => w.url()).join(', '));
 			// the reading went through: a row to check, or a note that nothing could be read
-			assert.match(await page.textContent('main') + await page.textContent('#banners'), /Species not read|Could not read|check/);
+			assert.match(await page.textContent('main') + await page.textContent('#banners'), /Species not read|Could not read|Check/);
 			// how long it took: a line under the footer, not a banner to dismiss
 			assert.match(await page.textContent('#stats'), /^1 screenshot read in \d+\.\d s\.$/);
 			assert.equal(await page.isVisible('#stats'), true);
