@@ -506,7 +506,7 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 			assert.deepEqual(await ev.locator('.tag').allTextContents(), ['New best Evolarge', 'Your best Evolet']);
 			assert.deepEqual(await page.locator('#rows tr[data-id="e2"] td.c-evo .tag').allTextContents(), [], 'only one new best per target');
 			// what the tags and the rank mean, in the editor: the phone has no tooltips
-			await ev.locator('.c-name').click();
+			await page.click('#rows tr[data-id="ev"] .c-name');
 			await page.waitForSelector('#editor[open]');
 			assert.match(await page.textContent('#ed-evo'), /New best Evolarge: Evolved, it would score more than every Evolarge in this list/);
 			assert.match(await page.textContent('#ed-evo'), /Your best Evolet: Your highest-scoring Evolet in this list/);
