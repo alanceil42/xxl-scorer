@@ -571,8 +571,9 @@ function fitsBars(named, other, ctx) {
  *   HP agrees and the CPs look alike (1900 vs 1940) or one is missing, where exactly one
  *   screenshot has the bars, so its CP is the one bars and HP allow: plus catch date or
  *   species, or the other fits that species at that CP. When the other read no CP at all,
- *   each of its type labels that fits adds a point: HP, the same nickname and both labels
- *   are enough, the nickname alone is not (many Pokémon share one, like "XXL").
+ *   each of its type labels that fits adds a point, all of the species' labels two (a
+ *   single-type species shows one): HP, a nickname alike and all labels are enough, the
+ *   nickname alone is not (many Pokémon share one, like "XXL").
  */
 export function matchScore(a, b, ctx) {
 	const A = infoOf(a, ctx), B = infoOf(b, ctx);
@@ -633,7 +634,12 @@ export function matchScore(a, b, ctx) {
 		// No CP read at all: on a 16:9 screen a sprite that covers the CP covers it on every
 		// screenshot, and the appraisal covers the sizes. Then what the other screenshot shows of
 		// the species, its type labels with a possible size, is the evidence left (scored below).
-		if (fit && !reads.length) typeFit = (o.types || []).length;
+		// Every label the species has counts as two: a single-type one shows only one.
+		if (fit && !reads.length) {
+			const ot = o.types || [];
+			const all = ot.length && S.rows.some(row => row[ROW.TYPES].split('/').every(t => ot.includes(t)));
+			typeFit = all ? 2 : ot.length;
+		}
 	}
 	// no HP on one of them (the trainer's hair): the same CP, and the screenshot without a
 	// species fits the other's (size, type labels, CP at its HP)
