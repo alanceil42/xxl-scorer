@@ -570,8 +570,9 @@ function fitsBars(named, other, ctx) {
  *   other one's species (possible size, CP/HP solvable)
  *   HP agrees and the CPs look alike (1900 vs 1940) or one is missing, where exactly one
  *   screenshot has the bars, so its CP is the one bars and HP allow: plus catch date or
- *   species, or the other fits that species at that CP. When the other read no CP at all,
- *   each of its type labels that fits adds a point, all of the species' labels two (a
+ *   species, or the other fits that species at that CP. When the other read no CP at all (or
+ *   only part of it, digits under the sprite), each of its type labels that fits adds a
+ *   point, all of the species' labels two (a
  *   single-type species shows one): HP, a nickname alike and all labels are enough, the
  *   nickname alone is not (many Pokémon share one, like "XXL").
  */
@@ -634,8 +635,11 @@ export function matchScore(a, b, ctx) {
 		// No CP read at all: on a 16:9 screen a sprite that covers the CP covers it on every
 		// screenshot, and the appraisal covers the sizes. Then what the other screenshot shows of
 		// the species, its type labels with a possible size, is the evidence left (scored below).
-		// Every label the species has counts as two: a single-type one shows only one.
-		if (fit && !reads.length) {
+		// Every label the species has counts as two: a single-type one shows only one. A CP read
+		// that is the bars' CP with digits missing ("47" of 947, the sprite over the "9") counts
+		// as not read: it says no more than that.
+		const partial = reads.length && cs != null && reads.every(x => String(x).length < String(cs).length && String(cs).includes(String(x)));
+		if (fit && (!reads.length || partial)) {
 			const ot = o.types || [];
 			const all = ot.length && S.rows.some(row => row[ROW.TYPES].split('/').every(t => ot.includes(t)));
 			typeFit = all ? 2 : ot.length;
