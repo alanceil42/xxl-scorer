@@ -1,28 +1,23 @@
 # Working on xxl-scorer (for Claude sessions)
 
-Read the private decision log first (the maintainer's setup says where). docs/HOW-IT-WORKS.md
-has the core (score, IVs, reading, merging), written for a Pokémon GO player who codes.
+Read the private decision log first (the maintainer's setup says where); it wins over this file.
+docs/HOW-IT-WORKS.md has the core (score, IVs, reading, merging), written for a Pokémon GO
+player who codes.
 
-- One task, one branch `claude/<topic>` from an up-to-date main, one pull request. Never push
-  to main. `git fetch origin main` and rebase before starting and before pushing. Merging: as
-  the private decision log says. Force-push (`--force-with-lease`) only the open pull request's
-  own branch, when the maintainer asks to amend it.
-- Commits as Claude: repo-local `git config user.name Claude` and `user.email
-  noreply@anthropic.com`, or `git -c` where .git/config is read-only; end each message with
-  `Co-Authored-By: Claude <model> <noreply@anthropic.com>`. No `Claude-Session:` line and no
-  session links in commits; pull request texts may carry the session link.
+- Changes: one task, one branch `claude/<topic>` from an up-to-date main, one pull request;
+  never push to main, force-push (`--force-with-lease`) only that branch. Merging: as the
+  maintainer's setup says; without it, the pull request stays open for the maintainer.
+  User-visible changes get a line under "## Unreleased" in CHANGELOG.md, in the same pull
+  request. No `Claude-Session:` line and no session links in commits.
 - Before pushing: `npm test` and `bash tools/vendor.sh --check`. For changes to reading or
-  merging screenshots, say in the pull request that the real-screenshot tests (log X09) run
+  merging screenshots, say in the pull request that the maintainer's real-screenshot tests run
   before the merge.
-- Decisions go into the private decision log, not into this repository. Code comments give
-  the reason where it matters, without decision numbers. docs/HOW-IT-WORKS.md changes only
-  when the core changes, and stays at about 100 lines.
-- User-visible changes get a line under "## Unreleased" in CHANGELOG.md, in the same pull
-  request. Releases (docs/RELEASING.md): Claude prepares the release pull request; the
-  maintainer merges it and publishes the release, which creates the tag and updates the
-  public copy on GitHub Pages.
-- Never add game data, game art or screenshots of the game (log X11). Screenshots show where
-  Pokémon were caught; the maintainer's are private and not in this repository.
+- Releases: docs/RELEASING.md.
+- No decision records in this repository. Code comments give the reason where it matters,
+  without decision numbers. docs/HOW-IT-WORKS.md changes only when the core changes, and stays
+  at about 100 lines.
+- Never add game data, game art or screenshots of the game. Screenshots show where Pokémon
+  were caught; the maintainer's are private and not in this repository.
 - The page loads nothing from other sites. Every GitHub Pages project of alanceil42 shares one
   origin (alanceil42.github.io) and with it the browser's storage: IndexedDB names, keys and
   caches stay under the prefix "xxl-scorer" (`DB` in src/ui/db.js, `modelCacheKey` in
@@ -32,4 +27,4 @@ has the core (score, IVs, reading, merging), written for a Pokémon GO player wh
   never a repository named alanceil42.github.io: its site would sit at / and its service
   worker could take over every project's pages.
 - Docs: lines at most 101 columns, tables padded for reading in vi. Bash: indent with tabs.
-- Plain JavaScript modules, no build step, no dependencies (log X07).
+- Plain JavaScript modules, no build step, no dependencies.
