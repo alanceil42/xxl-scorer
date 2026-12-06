@@ -10,7 +10,8 @@ collect under "Unreleased".
 
 - A single-type Pokémon whose sprite hides the CP (16:9 screens: the sizes under the
   appraisal, no species line on the other screenshot) merges into one row again: its one type
-  label counts like both labels of a two-type one.
+  label counts like both labels of a two-type one. This now also holds when the sprite hides
+  only part of the CP ("47" of 947).
 - Typing the missing values of an evolved Pokémon into the editor finds its row from before
   evolving and replaces it, as a batch of screenshots does.
 

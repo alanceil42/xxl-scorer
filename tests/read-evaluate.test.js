@@ -302,6 +302,22 @@ test('merging: no CP on either screenshot, a single-type species shows its one l
 	assert.equal(canMerge(named, { ...other, types: ['FIRE'] }, ctx), false);
 });
 
+test('merging: the sprite hides part of the CP on both screenshots ("47" and "37" of 947)', async () => {
+	const { canMerge, matchScore } = await import('../src/core/evaluate.js');
+	const row = gm.species.FAKEON.f[''];
+	const ivs = { a: 1, d: 4, s: 11 };
+	const { cp, hp } = shown(row, ivs, 13);
+	const cut = c => Number(String(c).slice(1));	// the first digit under the sprite
+	const tail = cut(cp), wrong = Number((Number(String(tail)[0]) + 1) % 10 + String(tail).slice(1));
+	const named = { species: 'Fakeon', caught: '8/10/2026', hp, cp: wrong, height_m: null, weight_kg: null, types: [], bars: { a: 1.05, d: 4.07, s: 10.94 }, name: 'XX986%€@)b4', covered: true };
+	const other = { species: null, caught: null, hp, cp: tail, height_m: 0.77, weight_kg: 12.1, types: ['WATER'], bars: null, name: 'XX986*@ (4', badge: 'XXL' };
+	assert.ok(canMerge(named, other, ctx) && canMerge(other, named, ctx), 'a CP missing its first digit counts as not read');
+	assert.equal(matchScore(named, other, ctx), matchScore(named, { ...other, cp: null }, ctx) + 1, 'plus the CP alike');
+	// a CP that is not part of the bars' CP still says no
+	assert.equal(canMerge(named, { ...other, types: [], cp: tail }, ctx), false);
+	assert.equal(canMerge(named, { ...other, cp: cp + 100 }, ctx), false);
+});
+
 test('merging: of two possible sizes, the one with more characters wins ("1.6" vs 1.68)', async () => {
 	const { mergeReadings } = await import('../src/core/evaluate.js');
 	const r = { species: 'Testmon', caught: null, hp: 80, cp: 500, bars: null };
