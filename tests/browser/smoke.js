@@ -574,6 +574,38 @@ for (const [width, colorScheme] of [[402, 'light'], [1280, 'dark'], [402, 'dark'
 	});
 }
 
+// The evolved Pokémon's screenshots left its sizes out (under the appraisal): once they are
+// typed in, Save finds the row from before evolving and replaces it, as a batch does.
+test('an evolved row completed in the editor replaces its old row', { timeout: 60_000 }, async () => {
+	LOCAL['/local/data/gm.json'] = JSON.stringify({ ...evoGm, text: { en: evoText } });
+	const { context, page, problems } = await open(402);
+	try {
+		await boot(page);
+		const half = { ...evoMon('xe', 'Evolarge', 'EVOLARGE', EVO_IVS, 20, null, null), created: 2, updated: 2, scanned: 2 };
+		half.reading.covered = true;
+		const backup = JSON.stringify({ app: 'xxl-scorer', v: 1, rows: [...ROWS, ...EVO_ROWS, half] });
+		await page.click('#backup > summary');
+		await page.setInputFiles('#import', { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
+		await page.waitForFunction(() => document.querySelectorAll('#rows tr').length === 7);
+		assert.equal(await page.locator('#rows tr[data-id="ev"]').count(), 1, 'no sizes: no prediction to match yet');
+		await page.click('#rows tr[data-id="xe"] .c-name');
+		await page.waitForSelector('#editor[open]');
+		await page.fill('#ed-height', '3.21');
+		await page.fill('#ed-weight', '232.14');
+		await page.click('#editor button[value="save"]');
+		await page.waitForFunction(() => /Evolved: Evolet → Evolarge/.test(document.querySelector('#toast').textContent));
+		await page.waitForFunction(() => !document.querySelector('#rows tr[data-id="ev"]'));
+		const stored = await storedRows(page);
+		assert.ok(!stored.some(r => r.id === 'ev'), 'deleted from storage');
+		assert.deepEqual(stored.find(r => r.id === 'xe').evolvedFrom, { name: 'Evolet', score: 1074 });
+		assert.deepEqual(stored.find(r => r.id === 'xe').edits, { height_m: 3.21, weight_kg: 232.14 });
+		assert.deepEqual(problems, []);
+	} finally {
+		LOCAL['/local/data/gm.json'] = JSON.stringify({ ...gm, text: { en: text } });
+		await context.close();
+	}
+});
+
 // rows from outside or from an older version: shown and marked, never breaking the page
 test('a backup carries the "Name to copy" template; the newer one wins on import', { timeout: 60_000 }, async () => {
 	const tpl = 'XX{score}{lvl:circ}';

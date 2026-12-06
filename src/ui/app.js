@@ -1077,6 +1077,9 @@ async function closeEditor(ev) {
 	const next = { ...row, edits, updated: Date.now() };
 	await rowStore.put(next);
 	state.rows = state.rows.map(q => (q.id === row.id ? next : q));
+	// a row the screenshots left incomplete (sizes under the appraisal) can turn out to be an
+	// evolved Pokémon once its values are typed in: as after a batch
+	await replaceEvolved(new Set([next.id]));
 	render();
 }
 

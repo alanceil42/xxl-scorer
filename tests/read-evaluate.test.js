@@ -279,6 +279,29 @@ test('merging: no CP on either screenshot, the type labels and sizes of the one 
 	assert.equal(mergeTarget([named, { ...named, caught: '8/30/2026' }], other, ctx), -1);
 });
 
+test('merging: no CP on either screenshot, a single-type species shows its one label', async () => {
+	const { canMerge, matchScore } = await import('../src/core/evaluate.js');
+	const row = gm.species.FAKEON.f[''];
+	const ivs = { a: 1, d: 4, s: 11 };
+	const { hp } = shown(row, ivs, 13);
+	// the nickname under the appraisal's tint and on the plain card: garbled differently
+	const named = { species: 'Fakeon', caught: '8/10/2026', hp, cp: null, height_m: null, weight_kg: null, types: [], bars: { a: 1.05, d: 4.07, s: 10.94 }, name: 'XX986%€@)b4', covered: true };
+	const other = { species: null, caught: null, hp, cp: null, height_m: 0.77, weight_kg: 12.1, types: ['WATER'], bars: null, name: 'XX986*@ (4', badge: 'XXL' };
+	assert.ok(canMerge(named, other, ctx) && canMerge(other, named, ctx), 'its one label counts as all of them');
+	// a species with two labels, one of them hidden: as before, one point
+	const mr = gm.species.MR_FAKE.f[''];
+	const s2 = shown(mr, { a: 0, d: 5, s: 8 }, 25);
+	const named2 = { species: 'Mr. Fake', caught: '8/29/2026', hp: s2.hp, cp: null, height_m: null, weight_kg: null, types: [], bars: { a: 0, d: 5, s: 8.01 }, name: 'XX986%€@)b4', covered: true };
+	const other2 = { species: null, caught: null, hp: s2.hp, cp: null, height_m: 1.3, weight_kg: 55, types: ['PSYCHIC', 'FAIRY'], bars: null, name: 'XX986*@ (4' };
+	assert.equal(matchScore(named, other, ctx), matchScore(named2, other2, ctx), 'one label of one = two of two');
+	assert.equal(canMerge(named2, { ...other2, types: ['PSYCHIC'] }, ctx), false);
+	// still not enough: no labels, a nickname that differs, another HP
+	assert.equal(canMerge(named, { ...other, types: [] }, ctx), false);
+	assert.equal(canMerge(named, { ...other, name: 'Fakey' }, ctx), false);
+	assert.equal(canMerge(named, { ...other, hp: hp + 1 }, ctx), false);
+	assert.equal(canMerge(named, { ...other, types: ['FIRE'] }, ctx), false);
+});
+
 test('merging: of two possible sizes, the one with more characters wins ("1.6" vs 1.68)', async () => {
 	const { mergeReadings } = await import('../src/core/evaluate.js');
 	const r = { species: 'Testmon', caught: null, hp: 80, cp: 500, bars: null };
