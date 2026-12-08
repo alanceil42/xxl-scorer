@@ -6,14 +6,16 @@
 // Nothing here may break the page: every collector catches its own errors and reports them in
 // the report instead, and the error hook never throws or shows anything.
 
-import { addEntry, cleanLog } from '../core/debugreport.js';
+import { addEntry, cleanLog, describeError, describeReason, describeViolation, withState } from '../core/debugreport.js';
 
 /**
  * The error log: uncaught errors, rejected promises, and what the app logs itself (red banners).
- * Kept with the app's data through `load` and `save`, so it survives a reload.
+ * Kept with the app's data through `load` and `save`, so it survives a reload. Each entry ends
+ * with the page's state then: hidden, offline, and what `state` adds (the app's version, say).
  * @param {{load: () => Promise<unknown>, save: (log: Array) => Promise<void>}} store
+ * @param {{state?: () => Array<string|false|null|undefined>}} [opts]
  */
-export function startErrorLog(store) {
+export function startErrorLog(store, { state } = {}) {
 	let log = [];
 	let ready = false;
 	const early = [];
@@ -22,22 +24,42 @@ export function startErrorLog(store) {
 		const copy = log;
 		saving = saving.then(() => store.save(copy)).catch(() => {});
 	};
+	const pageState = () => {
+		try {
+			return [
+				document.visibilityState === 'hidden' && 'hidden',
+				navigator.onLine === false && 'offline',
+				...(state ? state() : []),
+			];
+		} catch { return ['state failed']; }
+	};
 	const add = (source, message) => {
 		try {
+			message = withState(String(message ?? ''), pageState());
 			if (!ready) { early.push([source, message, Date.now()]); return; }
 			log = addEntry(log, source, message);
 			persist();
 		} catch { /* the log must never become the error */ }
 	};
+	const origin = location.origin;
 	addEventListener('error', ev => {
-		// a resource that failed to load has no message; its element names it
-		const t = ev.target;
-		const what = ev.message || (t && t !== window && (t.src || t.href) ? `could not load ${t.tagName.toLowerCase()} ${t.src || t.href}` : 'error');
-		add('error', ev.filename ? `${what} (${ev.filename.split('/').pop()}:${ev.lineno}:${ev.colno})` : what);
+		try {
+			// a resource that failed to load has no message; its element names it
+			const t = ev.target;
+			const el = t && t !== window && t.tagName
+				? { tag: t.tagName.toLowerCase(), type: t.type || '', src: t.src || t.href || t.currentSrc || '' }
+				: null;
+			add('error', describeError({ message: ev.message, filename: ev.filename, lineno: ev.lineno, colno: ev.colno, error: ev.error, target: el }, origin));
+		} catch { add('error', 'error (not described)'); }
 	}, true);
 	addEventListener('unhandledrejection', ev => {
-		const r = ev.reason;
-		add('rejection', r && r.message ? `${r.name || 'Error'}: ${r.message}` : r);
+		try { add('rejection', describeReason(ev.reason, origin)); } catch { add('rejection', 'rejection (not described)'); }
+	});
+	// what the Content Security Policy blocked: an extension or content blocker shows here
+	addEventListener('securitypolicyviolation', ev => {
+		try {
+			add('csp', describeViolation({ directive: ev.effectiveDirective || ev.violatedDirective, blocked: ev.blockedURI, file: ev.sourceFile, line: ev.lineNumber, sample: ev.sample }, origin));
+		} catch { /* nothing to log then */ }
 	});
 	(async () => {
 		try {

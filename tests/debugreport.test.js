@@ -1,7 +1,7 @@
 // The debug report: state, never pictures; a short error log; the ticked rows or all.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanMessage, addEntry, cleanLog, scrub, makeReport, pickRows, reportFileName, LOG_MAX, MESSAGE_MAX } from '../src/core/debugreport.js';
+import { cleanMessage, addEntry, cleanLog, scrub, makeReport, pickRows, reportFileName, LOG_MAX, MESSAGE_MAX, shortUrl, stackFrames, describeError, describeReason, describeViolation, withState } from '../src/core/debugreport.js';
 
 const row = (id, extra = {}) => ({
 	id, file: `IMG_${id}.PNG`, thumb: 'data:image/jpeg;base64,/9j/AAAA',
@@ -62,7 +62,7 @@ test('scrub: an object shared by two fields is copied into both (not a cycle)', 
 test('error messages: one line, no data: URLs, cut short', () => {
 	assert.equal(cleanMessage('a\n  b\tc'), 'a b c');
 	assert.equal(cleanMessage('bad image data:image/png;base64,iVBORw0KGgo= here'), 'bad image [data URL] here');
-	assert.equal(cleanMessage('x'.repeat(500)).length, MESSAGE_MAX);
+	assert.equal(cleanMessage('x'.repeat(MESSAGE_MAX + 100)).length, MESSAGE_MAX);
 	assert.equal(cleanMessage('in "data:image/svg+xml,<svg>"'), 'in "[data URL]"');
 	assert.equal(cleanMessage('gamedata: fine, metadata:x stays'), 'gamedata: fine, metadata:x stays');
 	assert.equal(cleanMessage(undefined), '');
@@ -100,4 +100,60 @@ test('rows: the ticked ones, or all when none is ticked', () => {
 
 test('file name: app, "debug", the local date', () => {
 	assert.equal(reportFileName('xxl-scorer', new Date(2026, 0, 5, 23, 59)), 'xxl-scorer-debug-2026-01-05.json');
+});
+
+test('URLs: own files by name, others by host', () => {
+	const o = 'https://example.org';
+	assert.equal(shortUrl('https://example.org/app/src/ui/app.js?v=2', o), 'app.js');
+	assert.equal(shortUrl('https://example.org/', o), '/');
+	assert.equal(shortUrl('safari-web-extension://ABC-123/content/inject.js', o), 'safari-web-extension://ABC-123/…/inject.js');
+	assert.equal(shortUrl('https://other.example/x.js', o), 'https://other.example/…/x.js');
+	assert.equal(shortUrl('inline'), 'inline');
+});
+
+test('stack frames: Safari and Chrome forms, the first few', () => {
+	const o = 'https://example.org';
+	const safari = 'load@https://example.org/app/src/core/days.js:12:5\nasync*start@https://example.org/app/src/ui/app.js:40:3\n[native code]';
+	assert.equal(stackFrames(safari, o), 'load@days.js:12:5 < async*start@app.js:40:3');
+	const chrome = 'TypeError: x is null\n    at load (https://example.org/app/days.js:12:5)\n    at https://example.org/app/app.js:40:3';
+	assert.equal(stackFrames(chrome, o), 'load@days.js:12:5 < ?@app.js:40:3');
+	assert.equal(stackFrames('a@x.js:1:1\nb@x.js:2:1\nc@x.js:3:1', '', 2), 'a@x.js:1:1 < b@x.js:2:1');
+	assert.equal(stackFrames(undefined), '');
+});
+
+test('error events: message and place, failed loads, inline elements, nothing at all', () => {
+	const o = 'https://example.org';
+	const err = { name: 'TypeError', message: 'x is null', stack: 'f@https://example.org/a.js:1:2' };
+	assert.equal(describeError({ message: 'TypeError: x is null', filename: 'https://example.org/a.js', lineno: 1, colno: 2, error: err }, o),
+		'TypeError: x is null | f@a.js:1:2');
+	assert.equal(describeError({ message: 'Script error.', filename: 'https://example.org/a.js', lineno: 4, colno: 1 }, o), 'Script error. | at a.js:4:1');
+	assert.equal(describeError({ target: { tag: 'script', type: 'module', src: 'https://example.org/src/ui/app.js' } }, o), 'could not load script type=module app.js or an import');
+	assert.equal(describeError({ target: { tag: 'img', src: 'https://example.org/i/x.png' } }, o), 'could not load img x.png');
+	assert.equal(describeError({ target: { tag: 'script', type: 'module', src: '' } }, o), 'error event on inline script type=module: an import failed');
+	assert.equal(describeError({ target: { tag: 'video' } }), 'error event on inline video');
+	assert.equal(describeError({ message: '', error: { name: 'RangeError', message: 'too deep' } }), 'RangeError: too deep');
+	assert.equal(describeError({}), 'error event without message or element');
+	assert.equal(describeError({ message: 'Script error.' }), 'Script error.');
+});
+
+test('rejections: errors, events, anything else', () => {
+	assert.equal(describeReason({ name: 'QuotaExceededError', message: 'full', stack: 'save@https://e.org/s.js:3:1' }, 'https://e.org'), 'QuotaExceededError: full | save@s.js:3:1');
+	class IDBRequest { constructor() { this.error = { name: 'AbortError', message: 'aborted' }; } }
+	assert.equal(describeReason({ type: 'error', target: new IDBRequest() }), 'error event from IDBRequest: AbortError: aborted');
+	assert.equal(describeReason({ type: 'error', target: null }), 'error event from unknown');
+	assert.equal(describeReason('plain'), 'plain');
+	assert.equal(describeReason(undefined), 'rejected without a reason');
+	assert.equal(describeReason({ code: 7 }), 'Object {"code":7}');
+	const loop = {}; loop.self = loop;
+	assert.equal(describeReason(loop), '[object Object]');
+});
+
+test('CSP violations and the page state', () => {
+	const o = 'https://example.org';
+	assert.equal(describeViolation({ directive: 'script-src-elem', blocked: 'safari-web-extension://ID/x.js', file: 'https://example.org/index.html', line: 3 }, o),
+		'script-src-elem blocked safari-web-extension://ID/…/x.js at index.html:3');
+	assert.equal(describeViolation({ directive: 'script-src', blocked: 'inline', sample: 'window.foo=1' }), 'script-src blocked inline "window.foo=1"');
+	assert.equal(describeViolation({}), 'policy blocked something');
+	assert.equal(withState('boom', ['hidden', false, null, '1.9']), 'boom [hidden, 1.9]');
+	assert.equal(withState('boom', []), 'boom');
 });

@@ -11,7 +11,7 @@
 
 export const REPORT_VERSION = 1;
 export const LOG_MAX = 50;	// errors kept, the newest last
-export const MESSAGE_MAX = 200;	// characters of one error message
+export const MESSAGE_MAX = 500;	// characters of one error message, room for a few stack frames
 const STRING_MAX = 2000;	// any other string in the report
 const DATA_URL = /^\s*data:/i;	// a whole string that is one
 const EMBEDDED = /\bdata:[\w.+-]*\/?[\w.+-]*[;,][^\s)"']*/gi;	// one inside a longer string
@@ -52,6 +52,121 @@ export function addEntry(log, source, message, now = Date.now()) {
  */
 export function cleanLog(list) {
 	return Array.isArray(list) ? list.filter(isEntry).slice(-LOG_MAX) : [];
+}
+
+/**
+ * A URL as the log keeps it: the page's own files by name, anything else (another site, a
+ * browser extension) by scheme, host and file name, which is what tells them apart.
+ * @param {unknown} url
+ * @param {string} [origin] the page's own, e.g. 'https://example.org'
+ */
+export function shortUrl(url, origin = '') {
+	const s = String(url ?? '');
+	const m = /^([a-z][\w+.-]*:\/\/[^/?#]*)([^?#]*)/i.exec(s);
+	if (!m) return s;
+	const file = m[2].split('/').pop();
+	return origin && m[1] === origin ? (file || '/') : `${m[1]}/${file ? `…/${file}` : ''}`;
+}
+
+/**
+ * The first frames of a stack, one line: "fn@file:line:col < ...", URLs shortened. Takes both
+ * Safari's and Firefox's form (fn@url:l:c) and Chrome's ("    at fn (url:l:c)").
+ * @param {unknown} stack
+ * @param {string} [origin]
+ * @param {number} [frames]
+ */
+export function stackFrames(stack, origin = '', frames = 4) {
+	const out = [];
+	for (const raw of String(stack ?? '').split('\n')) {
+		const line = raw.trim();
+		let fn, where;
+		let m = /^at (?:(.+?) \()?(.+?)\)?$/.exec(line);
+		if (m) [fn, where] = [m[1] || '', m[2]];
+		else if ((m = /^(.*?)@(.+)$/.exec(line))) [fn, where] = [m[1], m[2]];
+		else continue;
+		const loc = /^(.*?)((?::\d+){1,2})$/.exec(where);
+		const place = loc ? shortUrl(loc[1], origin) + loc[2] : shortUrl(where, origin);
+		out.push(`${fn || '?'}@${place}`);
+		if (out.length >= frames) break;
+	}
+	return out.join(' < ');
+}
+
+/**
+ * An uncaught error event as one log line: what went wrong, where, which element fired it when
+ * it wasn't the window (a script, image or stylesheet that failed to load, or an inline module
+ * whose imports failed), and the stack.
+ * @param {{message?: string, filename?: string, lineno?: number, colno?: number,
+ *   error?: unknown, target?: {tag: string, type?: string, src?: string} | null}} e
+ * @param {string} [origin]
+ */
+export function describeError(e, origin = '') {
+	const t = e.target;
+	const err = e.error && typeof e.error === 'object' ? /** @type {any} */ (e.error) : null;
+	let what = e.message || (err && err.message ? `${err.name || 'Error'}: ${err.message}` : '');
+	if (!what && t) {
+		const kind = `${t.tag}${t.type ? ` type=${t.type}` : ''}`;
+		// a module fires this at its element when one of its imports failed, too
+		const imports = t.tag === 'script' && t.type === 'module';
+		what = t.src ? `could not load ${kind} ${shortUrl(t.src, origin)}${imports ? ' or an import' : ''}`
+			: `error event on inline ${kind}${imports ? ': an import failed' : ''}`;
+	}
+	if (!what) what = 'error event without message or element';
+	const parts = [what];
+	const frames = err ? stackFrames(err.stack, origin) : '';
+	const place = e.filename ? `${shortUrl(e.filename, origin)}:${e.lineno || 0}:${e.colno || 0}` : '';
+	if (place && !frames.split(' < ')[0].endsWith(`@${place}`)) parts.push(`at ${place}`);
+	if (frames) parts.push(frames);
+	return parts.join(' | ');
+}
+
+/**
+ * The reason of a rejected promise as one log line: an Error with its stack, an Event (an
+ * IndexedDB request or a failed load rejects with one) by its type, target and the target's
+ * error, anything else as text.
+ * @param {unknown} r
+ * @param {string} [origin]
+ */
+export function describeReason(r, origin = '') {
+	if (r && typeof r === 'object') {
+		const o = /** @type {any} */ (r);
+		if (typeof o.message === 'string') {
+			const frames = stackFrames(o.stack, origin);
+			return `${o.name || 'Error'}: ${o.message}${frames ? ` | ${frames}` : ''}`;
+		}
+		if (typeof o.type === 'string' && 'target' in o) {
+			const tg = o.target;
+			const name = tg && tg.constructor && tg.constructor.name || 'unknown';
+			const te = tg && tg.error;
+			return `${o.type} event from ${name}${te ? `: ${te.name || 'Error'}: ${te.message || ''}` : ''}`;
+		}
+		try { return `${o.constructor && o.constructor.name || 'object'} ${JSON.stringify(o)}`; } catch { /* below */ }
+	}
+	return r === undefined ? 'rejected without a reason' : String(r);
+}
+
+/**
+ * What the page's Content Security Policy blocked, as one log line (a browser extension or
+ * content blocker injecting a script shows here, not as an error).
+ * @param {{directive?: string, blocked?: string, file?: string, line?: number, sample?: string}} v
+ * @param {string} [origin]
+ */
+export function describeViolation(v, origin = '') {
+	const blocked = !v.blocked ? 'something' : /^[a-z-]+$/i.test(v.blocked) ? v.blocked : shortUrl(v.blocked, origin);
+	let s = `${v.directive || 'policy'} blocked ${blocked}`;
+	if (v.file) s += ` at ${shortUrl(v.file, origin)}:${v.line || 0}`;
+	if (v.sample) s += ` "${String(v.sample).slice(0, 40)}"`;
+	return s;
+}
+
+/**
+ * A message with the page's state at that moment appended: "msg [hidden, offline, 1.9]".
+ * @param {string} message
+ * @param {Array<string|false|null|undefined>} state
+ */
+export function withState(message, state) {
+	const s = state.filter(Boolean);
+	return s.length ? `${message} [${s.join(', ')}]` : message;
 }
 
 /** A stored log entry of the expected shape. */
