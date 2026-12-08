@@ -8,6 +8,9 @@ collect under "Unreleased".
 
 ## Unreleased
 
+- The debug report's error log says more: the element that failed, the first lines of the
+  stack, what the page's content security policy blocked, and whether the page was hidden or
+  offline and which version ran when the error came.
 - A single-type Pokémon whose sprite hides the CP (16:9 screens: the sizes under the
   appraisal, no species line on the other screenshot) merges into one row again: its one type
   label counts like both labels of a two-type one. This now also holds when the sprite hides

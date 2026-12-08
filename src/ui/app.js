@@ -85,7 +85,10 @@ const state = {
 
 // Errors for the debug report, kept with the rows (kv) so they survive a reload; started before
 // anything else so that boot's own errors are caught too
-const errorLog = startErrorLog({ load: () => kv.get('errorLog'), save: log => kv.set('errorLog', log) });
+const errorLog = startErrorLog({ load: () => kv.get('errorLog'), save: log => kv.set('errorLog', log) }, {
+	// which version was running, as the log outlives an update
+	state: () => [state.build && (state.build.describe || state.build.commit)],
+});
 
 const EXPORT_NAG_DAYS = 6;	// Safari may delete site data after 7 days without a visit
 const TEMPLATE_PAUSE = 400;	// ms without a keystroke before a new nickname template is taken
