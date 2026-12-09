@@ -1,7 +1,7 @@
 // Learned glyph templates for the digits in nickname circles and superscripts (digits.js):
 // Tesseract reads a circle holding one digit alone as nothing ("⑥", "⓪"), and misreads small
 // superscripts, but the font never changes, so each digit is compared with a template learned
-// from circles and superscripts read right on real list screenshots (iPhone 17, 2026-11).
+// from circles and superscripts read right on real list screenshots (1206 × 2622, 2026-11).
 // Each template: 20 × 24 cells, row by row, one character per cell ('0' empty .. '?' full).
 // minScore, minLead: the circles' thresholds; per: a kind's own (the superscripts').
 // Not game data: the glyphs are the phone's own font for Unicode's circled and superscript digits.

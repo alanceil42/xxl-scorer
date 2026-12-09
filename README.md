@@ -193,6 +193,7 @@ them.
 ```sh
 npm run serve           # python3 -m http.server on 127.0.0.1:8000: http://localhost:8000/
 npm test                # public tests, made-up game data, no network
+tools/test.sh           # the same as CI runs it: quiet, with the coverage gate of src/
 tools/vendor.sh --check # vendored engine files match vendor/SHA256SUMS
 ```
 

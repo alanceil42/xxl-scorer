@@ -22,7 +22,7 @@ body:
     id: device
     attributes:
       label: Phone or tablet, and game language
-      placeholder: "iPhone 15, English"
+      placeholder: "Pixel 9, English"
     validations:
       required: true
   - type: textarea

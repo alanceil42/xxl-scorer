@@ -1,4 +1,4 @@
-// Draws the README's pictures: the real page at a phone's width (iPhone 17 Pro, 402 CSS px).
+// Draws the README's pictures: the real page at a phone's width (402 CSS px).
 //   docs/list.png, docs/list-dark.png   the list, filled with made-up XXL Pokémon
 //   docs/help.png                       the empty list with its drawing of which screenshots
 //   og.png                              the link preview (og:image in index.html): 1200 x 630,
