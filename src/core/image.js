@@ -4,7 +4,7 @@
 /**
  * Regions in units of the card column's width (cardColumn; on a phone, the screenshot's width).
  * The game lays out the top of the screen (CP, sprite, info card down to the stats row) from that
- * width: the HP bar sits at 0.98 W on a 750 × 1334 iPhone 8 and on a 1206 × 2622 iPhone 17 Pro
+ * width: the HP bar sits at 0.98 W on a 750 × 1334 screen (16:9) and on a 1206 × 2622 one
  * alike. What sits at the bottom (the appraisal, the "was caught" line) is laid out from the
  * bottom edge, so on a shorter screen it covers more of the card.
  */
@@ -128,7 +128,7 @@ export function isLucky(img, bar) {
  */
 export function cardOffset(img, bar, lucky) {
 	const dy = bar.y - (HP_BAR_Y + (lucky ? LUCKY_DY : 0)) * img.width;
-	// a pixel or two is the same layout (the iPhone 8 and the iPad: -0.002 W), and moving the
+	// a pixel or two is the same layout (a 16:9 phone and an iPad: -0.002 W), and moving the
 	// crops by that much only changes how nicknames full of symbols come out
 	return Math.abs(dy) < 0.01 * img.width ? 0 : Math.round(dy);
 }

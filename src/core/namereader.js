@@ -9,7 +9,7 @@
 //   sup    small glyphs ending above the circles' middle    IV % (⁸⁰)
 //   text   everything else                                  prefix (XX1063, MM), Max CP (2650)
 //
-// Measured on list screenshots of the iPhone 17 (2026-11). Pure image work plus an OCR engine
+// Measured on list screenshots of a 1206 × 2622 screen (2026-11). Pure image work plus an OCR engine
 // with line(img, whitelist, psm), as listview.js.
 
 import { glyphVector, readGlyphs, templates } from './digits.js';

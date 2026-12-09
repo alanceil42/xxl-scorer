@@ -128,8 +128,8 @@ async function readCard(img, engine, rules, readings, bars, bar, lucky, dy) {
 	// Tags under the HP line push the stats row down (statsShift).
 	const shift = statsShift(img, bar);
 	// The appraisal (bottom-anchored) reaches up into the stats row when its bars sit less than
-	// 0.33 W below the top of the weight's text: 0.1 W on an iPhone 8 (16:9), 0.52 W on an iPhone
-	// 17 Pro, 0.41 W on phones whose appraisal sits higher, 0.17-0.29 W on those with tags. The
+	// 0.33 W below the top of the weight's text: 0.1 W on a 16:9 screen (750 × 1334), 0.52 W
+	// on a 1206 × 2622 one, 0.41 W on phones whose appraisal sits higher, 0.17-0.29 W on those with tags. The
 	// star medallion, the bar panel and the trainer then cover weight, types and height; a reading
 	// there would be a fragment ("kg" next to the medallion).
 	const covered = !!bars && (bars.y[0] - bar.y - shift) / W - 0.178 < 0.33;

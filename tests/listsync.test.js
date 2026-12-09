@@ -166,7 +166,7 @@ test('search terms gone, evolved, unsure read the marks; without them nothing ma
 	assert.equal(compileSearch('gone')(e, { id: 'a' }), false);
 });
 
-/** A white screen with tile bars drawn (iPhone 17 green) at [col, y in W]. */
+/** A white screen with tile bars drawn (the 1206 px wide screen's green) at [col, y in W]. */
 function screen(bars, W = 400, H = 870) {
 	const data = new Uint8ClampedArray(W * H * 4).fill(255);
 	const COLS = [0.183, 0.5, 0.815];

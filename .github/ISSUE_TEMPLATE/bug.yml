@@ -28,7 +28,7 @@ body:
     id: device
     attributes:
       label: Device and browser
-      placeholder: "iPhone 15, Safari"
+      placeholder: "Pixel 9, Chrome"
     validations:
       required: true
   - type: textarea

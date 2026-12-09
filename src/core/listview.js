@@ -4,7 +4,7 @@
 // search, scrolled, are stitched into one list by the tiles they share.
 //
 // Positions are fractions of the screenshot's width (W), as in image.js: the list scales with
-// the width on every phone seen (iPhone 17 Pro 1206 px, iPhone 8 750 px).
+// the width on every phone seen (1206 px and 750 px wide screens).
 import { crop, thresholdDarkText } from './image.js';
 import { readNameTokens } from './namereader.js';
 import { parseName } from './tilename.js';
@@ -17,7 +17,7 @@ export const TILE = Object.freeze({
 	cp: { dy0: -0.300, dy1: -0.235, w: 0.30 },
 });
 
-/** The green bar under a tile's name (iPhone 17: 110,238,184; iPhone 8: 143,235,187). */
+/** The green bar under a tile's name (1206 px wide screen: 110,238,184; 750 px: 143,235,187). */
 const isBar = (r, g, b) => g > 200 && g - r > 60 && g - b > 25 && g - b < 80 && b > 140;
 
 /**
@@ -55,7 +55,7 @@ const COLS = [0.183, 0.5, 0.815];
 /**
  * A list view, not a Pokémon's page or an appraisal: at least one tile bar sits at a column of
  * the grid (18, 50, 82 % of the width) with a tile bar's width (13.5 %). A Pokémon's page has
- * no such bar (its only bar-like shape is at 41 % and 10.5 % wide on the iPhone 17).
+ * no such bar (its only bar-like shape is at 41 % and 10.5 % wide on a 1206 × 2622 screen).
  */
 export function isListView(img, bars = findBars(img)) {
 	const W = img.width;
@@ -210,7 +210,7 @@ export function parseCount(s) {
 
 // ---------- the search field ----------
 
-/** The search field's fill (iPhone 17: 231,244,224): light, a little green, not white. */
+/** The search field's fill (1206 px wide screen: 231,244,224): light, a little green, not white. */
 const isField = (d, i) => { const r = d[i], g = d[i + 1], b = d[i + 2]; return g >= 225 && g < 250 && g - r >= 6 && g - b >= 8 && r >= 200; };
 const lumAt = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
 
@@ -273,7 +273,7 @@ export function searchField(img) {
 		if (on) { if (mx0 < 0) mx0 = x; mx1 = x; gap = 0; } else if (mx0 >= 0 && ++gap > 0.015 * W) break;
 	}
 	if (mx0 < 0 || mx1 - mx0 > 0.09 * W || mx1 - mx0 < 0.02 * W) return null;
-	// the clear button's divider: a thin column a little darker than the fill (iPhone 17: 212,226,
+	// the clear button's divider: a thin column a little darker than the fill (1206 px wide: 212,226,
 	// 212 on 231,244,224) over half the bar's height, with no dark text in it; the rightmost one
 	// in the last 0.25 W of the field (the ⊗ ring right of it is dark), from 0.03 W inside the
 	// field's end, whose rounded edge passes on a dimmed screen
