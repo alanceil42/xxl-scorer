@@ -17,6 +17,8 @@ collect under "Unreleased".
   only part of the CP ("47" of 947).
 - Typing the missing values of an evolved Pokémon into the editor finds its row from before
   evolving and replaces it, as a batch of screenshots does.
+- The page's title and search-engine description say what it does: a size showcase calculator
+  for Pokémon GO screenshots.
 
 
 ## 1.15 - 2026-12-05
