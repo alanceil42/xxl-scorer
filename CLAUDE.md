@@ -9,7 +9,8 @@ player who codes.
   maintainer's setup says; without it, the pull request stays open for the maintainer.
   User-visible changes get a line under "## Unreleased" in CHANGELOG.md, in the same pull
   request. No `Claude-Session:` line and no session links in commits.
-- Before pushing: `npm test` and `bash tools/vendor.sh --check`. For changes to reading or
+- Before pushing: `bash tools/test.sh` (CI's suite and coverage gate, quiet output) and
+  `bash tools/vendor.sh --check`. For changes to reading or
   merging screenshots, say in the pull request that the maintainer's real-screenshot tests run
   before the merge.
 - Releases: docs/RELEASING.md.
