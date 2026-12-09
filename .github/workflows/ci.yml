@@ -27,6 +27,10 @@ jobs:
           node-version: lts/*
       - name: Vendored files match SHA256SUMS
         run: bash tools/vendor.sh --check
+      # private addresses, home folders, session links, record numbers, mail addresses; the
+      # maintainer's own terms aren't here and are checked before each push
+      - name: Nothing private in the files
+        run: bash tools/public-check.sh
       # The whole suite with the coverage gate of src/ (its thresholds are in tools/test.sh).
       - name: Tests (synthetic data), with coverage
         run: bash tools/test.sh
