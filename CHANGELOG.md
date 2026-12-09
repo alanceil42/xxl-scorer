@@ -8,6 +8,11 @@ collect under "Unreleased".
 
 ## Unreleased
 
+
+## 1.16 - 2026-12-09
+
+Evolved Pokémon merge and update more reliably, and the debug report says more.
+
 - The debug report's error log says more: the element that failed, the first lines of the
   stack, what the page's content security policy blocked, and whether the page was hidden or
   offline and which version ran when the error came.
