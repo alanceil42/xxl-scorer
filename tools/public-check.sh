@@ -76,15 +76,17 @@ priv="$recs"; ((${#terms[@]})) && priv="$recs|$(IFS='|'; echo "${terms[*]}")"
 
 hits=0
 hit() { echo "$1"; hits=$((hits + 1)); }
-scan() {	# scan LABEL < text: every hit line, cut to 160 characters
+scan() {	# scan LABEL [generic] < text: every hit line, cut to 160 characters
 	local text n l m
 	text="$(cat)"
 	while IFS=: read -r n l; do
 		hit "$1:$n: $(cut -c1-160 <<<"$l")"
 	done < <(grep -nIE -- "$gen" <<<"$text" || true)
-	while IFS=: read -r n l; do
-		sed -E "$blank" <<<"$l" | grep -qE -- "$priv" && hit "$1:$n: $(cut -c1-160 <<<"$l")"
-	done < <(grep -nIE -- "$priv" <<<"$text" || true)
+	if [[ "${2:-}" != generic ]]; then
+		while IFS=: read -r n l; do
+			sed -E "$blank" <<<"$l" | grep -qE -- "$priv" && hit "$1:$n: $(cut -c1-160 <<<"$l")"
+		done < <(grep -nIE -- "$priv" <<<"$text" || true)
+	fi
 	while IFS=: read -r n m; do
 		grep -qE -- "$mailok" <<<"$m" || hit "$1:$n: mail address $m"
 	done < <(grep -noE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<<"$text" || true)
@@ -97,20 +99,24 @@ file() {	# file PATH LABEL
 if [[ "${1:-}" == --github ]]; then
 	# any gh call that fails stops the check: a text not read is no clean text
 	ghf() { gh "$@" || { echo "public-check: gh failed: gh $1 ${2%%\?*}" >&2; exit 2; }; }
-	# each line of a text carries its item ("PR #12: ..."), so a hit says where it stands
+	# each line of a text carries its item ("PR #12: ..."), so a hit says where it stands, and
+	# whose it is: H, or B for a bot's (Dependabot's pull requests quote other projects' release
+	# notes, where a contributor's name can meet one of the maintainer's terms by chance). A bot's
+	# texts get the generic patterns only, as no one of this project writes them.
 	repo="${GH_REPO:-$(ghf repo view --json nameWithOwner --jq .nameWithOwner)}"
 	tmp="${TMPDIR:-/tmp}/public-check-github.$$"
 	trap 'rm -f "$tmp" "$tmp.ids"' EXIT
-	lines='split("\n")[] | $p + .'
+	lines='split("\n")[] | $w + "\t" + $p + .'
+	rest='(if .user.type == "Bot" then "B" else "H" end) as $w'
 	{
 		ghf api "repos/$repo/issues?state=all&per_page=100" --paginate \
-			--jq ".[] | (if .pull_request then \"PR #\" else \"issue #\" end + (.number|tostring) + \": \") as \$p | ((.title // \"\") + \"\n\" + (.body // \"\")) | $lines"
+			--jq ".[] | $rest | (if .pull_request then \"PR #\" else \"issue #\" end + (.number|tostring) + \": \") as \$p | ((.title // \"\") + \"\n\" + (.body // \"\")) | $lines"
 		ghf api "repos/$repo/issues/comments?per_page=100" --paginate \
-			--jq ".[] | (\"comment on #\" + (.issue_url|split(\"/\")|last) + \" by \" + .user.login + \": \") as \$p | (.body // \"\") | $lines"
+			--jq ".[] | $rest | (\"comment on #\" + (.issue_url|split(\"/\")|last) + \" by \" + .user.login + \": \") as \$p | (.body // \"\") | $lines"
 		ghf api "repos/$repo/pulls/comments?per_page=100" --paginate \
-			--jq ".[] | (\"review comment on #\" + (.pull_request_url|split(\"/\")|last) + \" by \" + .user.login + \": \") as \$p | (.body // \"\") | $lines"
+			--jq ".[] | $rest | (\"review comment on #\" + (.pull_request_url|split(\"/\")|last) + \" by \" + .user.login + \": \") as \$p | (.body // \"\") | $lines"
 		ghf api "repos/$repo/releases?per_page=100" --paginate \
-			--jq ".[] | (\"release \" + .tag_name + \": \") as \$p | ((.name // \"\") + \"\n\" + (.body // \"\")) | $lines"
+			--jq ".[] | (if .author.type == \"Bot\" then \"B\" else \"H\" end) as \$w | (\"release \" + .tag_name + \": \") as \$p | ((.name // \"\") + \"\n\" + (.body // \"\")) | $lines"
 		# An edited text keeps every earlier version in its edit history, which anyone can open:
 		# each revision not deleted is read too ("PR #12, revision of 2026-11-21 08:37 UTC: ...").
 		# The newest is the text itself, read above. Up to 100 revisions a text, the newest first.
@@ -121,10 +127,11 @@ if [[ "${1:-}" == --github ]]; then
 		q='query($ids: [ID!]!) { nodes(ids: $ids) { __typename
 			... on Issue { n: number } ... on PullRequest { n: number }
 			... on IssueComment { u: url } ... on PullRequestReviewComment { u: url }
-			... on Comment { userContentEdits(first: 100) { nodes { editedAt deletedAt diff } } } } }'
+			... on Comment { author { __typename } userContentEdits(first: 100) { nodes { editedAt deletedAt diff } } } } }'
 		revs='.data.nodes[] | select(. != null)
 			| (if .__typename == "PullRequest" then "PR #\(.n)" elif .__typename == "Issue" then "issue #\(.n)"
 			   else .u | split("/") | last | split("#") | "comment on #\(.[0]) (\(.[1]))" end) as $i
+			| (if .author.__typename == "Bot" then "B" else "H" end) as $w
 			| (.userContentEdits.nodes // [])[1:][] | select(.deletedAt == null and .diff != null)
 			| ($i + ", revision of " + (.editedAt[0:16] | sub("T"; " ")) + " UTC: ") as $p | .diff | '"$lines"
 		for ((i = 0; i < ${#ids[@]}; i += 100)); do
@@ -133,7 +140,8 @@ if [[ "${1:-}" == --github ]]; then
 			ghf api graphql -f query="$q" "${args[@]}" --jq "$revs"
 		done
 	} > "$tmp"
-	scan "$repo" < "$tmp"
+	scan "$repo" < <(awk 'substr($0, 1, 2) == "H\t" { print substr($0, 3) }' "$tmp")
+	scan "$repo" generic < <(awk 'substr($0, 1, 2) == "B\t" { print substr($0, 3) }' "$tmp")
 	what="the texts of $repo on GitHub"
 elif (($#)); then
 	for f in "$@"; do

@@ -151,6 +151,24 @@ test('--github: every earlier revision still in an edit history, not the newest,
 	assert.match(r.graphql[0], /ids\[\]=PR_3 -f ids\[\]=IC_1 -f ids\[\]=RC_1 /);
 });
 
+// Dependabot's pull requests quote other projects' release notes: a contributor named like one
+// of the terms is no slip there, a private address still is
+test('--github: a bot\'s texts and their revisions get the generic patterns only', { skip: noJq }, () => {
+	const bot = { type: 'Bot', login: 'dependabot[bot]' };
+	const r = github({
+		issues: [{ number: 1, node_id: 'PR_1', user: bot, title: 'Bump x', body: j('thanks @Pat-van-Example, see X', '12\nfrom 192', '.168.0.3'),
+			pull_request: {} }, { number: 2, user: { type: 'User', login: 'someone' }, title: 'Pat-van-Example', body: '' }],
+		issues_comments: [{ issue_url: 'https://api.example.org/repos/x/y/issues/1', user: bot, body: 'Pat Sampleton' }],
+		releases: [{ tag_name: 'v2.0', author: bot, name: 'Mudkipfan', body: '' }],
+		graphql: { data: { nodes: [{ __typename: 'PullRequest', n: 1, author: { __typename: 'Bot' }, userContentEdits: { nodes: [
+			{ editedAt: '2026-12-02T19:54:33Z', deletedAt: null, diff: 'now' },
+			{ editedAt: '2026-12-01T19:54:33Z', deletedAt: null, diff: j('Example Lane 7\nssh 10', '.1.2.3') }] } }] } },
+	});
+	assert.equal(r.status, 1, r.stdout + r.stderr);
+	assert.deepEqual(r.hits.map(l => l.replace(/^x\/y:\d+: /, '')).sort(), [
+		j('PR #1, revision of 2026-12-01 19:54 UTC: ssh 10', '.1.2.3'), j('PR #1: from 192', '.168.0.3'), 'issue #2: Pat-van-Example'], r.stdout);
+});
+
 test('--github: the ids go to GitHub 100 at a time; a gh call that fails stops the check (exit 2)', { skip: noJq }, () => {
 	const issues = Array.from({ length: 150 }, (_, i) => ({ number: i + 1, node_id: `I_${i + 1}`, title: 't', body: 'b' }));
 	const r = github({ issues });
