@@ -7,6 +7,15 @@
 #                                     and every commit not yet on origin/main: its message, its
 #                                     author and committer, the files it changed
 #   tools/public-check.sh FILE ...    only these texts (a pull request's body, release notes)
+#   tools/public-check.sh --github    the texts already on GitHub, through gh: every pull request's
+#                                     and issue's title and text, their comments and review
+#                                     comments, every release's name and notes, and every earlier
+#                                     revision still in a text's edit history. Run it after a pull
+#                                     request or release went up: tools may add to a text after it
+#                                     was checked as a file (a footer naming who asked). A hit in a
+#                                     revision: delete that revision on the website (the text's
+#                                     "edited" menu); a hit in a text: edit it, then delete the
+#                                     revision it leaves behind.
 #
 # Looks for: private addresses (IPv4 10, 172.16-31, 192.168; IPv6 unique local), home folders, local host
 # names, session links, decision-record numbers, and mail addresses or commit identities other
@@ -33,15 +42,15 @@ pats=(
 	'(^|[^0-9.])172\.(1[6-9]|2[0-9]|3[01])\.[0-9]'
 	'(^|[^0-9a-f:])fd[0-9a-f]{2}:[0-9a-f]{0,4}:'
 	'/[U]sers/' '/[h]ome/[a-z]' '[A-Za-z0-9-]\.(local|lan|fritz\.box|home\.arpa)($|[^A-Za-z0-9.-])'
-	'claude\.ai/(code|chat|share)' 'Claude-[S]ession: *https?:'
+	'claude\.ai/[A-Za-z]+/[A-Za-z0-9_]' 'Claude-[S]ession: *https?:' 'Requested [b]y \*\*[^*]+\*\*'
 )
 recs='(^|[^A-Za-z0-9_])[ABCDEFGHIKMNPRSTUWXY][0-9]{2}($|[^A-Za-z0-9_])'
 mailok='(@users\.noreply\.github\.com|^noreply@anthropic\.com|^noreply@github\.com|@example\.(org|com|net)|\.invalid|@[A-Za-z0-9_.-]+\.m?js)$'
 idok='(<[^>]*@users\.noreply\.github\.com>|^Claude <noreply@anthropic\.com>|^GitHub <noreply@github\.com>)$'
 # blanked out before a record number is looked for: SVG path data (d="M3 A12 ...", and
-# path('M10 32 ...') in src/ui/help.js) and the hour of a timestamp (2026-11-19T08:00). Only
-# these parts; the rest of the line is still checked.
-blank='s/(^|[^[:alnum:]_])d="[^"]*"/\1d=""/g; s/(^|[^[:alnum:]_])points="[^"]*"/\1points=""/g; s/(^|[^[:alnum:]_])path\('"'"'[^'"'"']*'"'"'/\1path('"'"''"'"'/g; s/([0-9}])T[0-9]{2}:/\1 /g'
+# path('M10 32 ...') in src/ui/help.js) and the time of a timestamp (2026-11-19T08:00, and
+# T07:12:08 alone). Only these parts; the rest of the line is still checked.
+blank='s/(^|[^[:alnum:]_])d="[^"]*"/\1d=""/g; s/(^|[^[:alnum:]_])points="[^"]*"/\1points=""/g; s/(^|[^[:alnum:]_])path\('"'"'[^'"'"']*'"'"'/\1path('"'"''"'"'/g; s/([0-9}])T[0-9]{2}:/\1 /g; s/T[0-9]{2}:[0-9]{2}:[0-9]{2}/ /g'
 
 terms=()
 tf="${PUBLIC_TERMS:-$here/../$name-private/public-terms.txt}"
@@ -67,15 +76,17 @@ priv="$recs"; ((${#terms[@]})) && priv="$recs|$(IFS='|'; echo "${terms[*]}")"
 
 hits=0
 hit() { echo "$1"; hits=$((hits + 1)); }
-scan() {	# scan LABEL < text: every hit line, cut to 160 characters
+scan() {	# scan LABEL [generic] < text: every hit line, cut to 160 characters
 	local text n l m
 	text="$(cat)"
 	while IFS=: read -r n l; do
 		hit "$1:$n: $(cut -c1-160 <<<"$l")"
 	done < <(grep -nIE -- "$gen" <<<"$text" || true)
-	while IFS=: read -r n l; do
-		sed -E "$blank" <<<"$l" | grep -qE -- "$priv" && hit "$1:$n: $(cut -c1-160 <<<"$l")"
-	done < <(grep -nIE -- "$priv" <<<"$text" || true)
+	if [[ "${2:-}" != generic ]]; then
+		while IFS=: read -r n l; do
+			sed -E "$blank" <<<"$l" | grep -qE -- "$priv" && hit "$1:$n: $(cut -c1-160 <<<"$l")"
+		done < <(grep -nIE -- "$priv" <<<"$text" || true)
+	fi
 	while IFS=: read -r n m; do
 		grep -qE -- "$mailok" <<<"$m" || hit "$1:$n: mail address $m"
 	done < <(grep -noE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<<"$text" || true)
@@ -85,7 +96,54 @@ file() {	# file PATH LABEL
 	scan "$2" < "$1"
 }
 
-if (($#)); then
+if [[ "${1:-}" == --github ]]; then
+	# any gh call that fails stops the check: a text not read is no clean text
+	ghf() { gh "$@" || { echo "public-check: gh failed: gh $1 ${2%%\?*}" >&2; exit 2; }; }
+	# each line of a text carries its item ("PR #12: ..."), so a hit says where it stands, and
+	# whose it is: H, or B for a bot's (Dependabot's pull requests quote other projects' release
+	# notes, where a contributor's name can meet one of the maintainer's terms by chance). A bot's
+	# texts get the generic patterns only, as no one of this project writes them.
+	repo="${GH_REPO:-$(ghf repo view --json nameWithOwner --jq .nameWithOwner)}"
+	tmp="${TMPDIR:-/tmp}/public-check-github.$$"
+	trap 'rm -f "$tmp" "$tmp.ids"' EXIT
+	lines='split("\n")[] | $w + "\t" + $p + .'
+	rest='(if .user.type == "Bot" then "B" else "H" end) as $w'
+	{
+		ghf api "repos/$repo/issues?state=all&per_page=100" --paginate \
+			--jq ".[] | $rest | (if .pull_request then \"PR #\" else \"issue #\" end + (.number|tostring) + \": \") as \$p | ((.title // \"\") + \"\n\" + (.body // \"\")) | $lines"
+		ghf api "repos/$repo/issues/comments?per_page=100" --paginate \
+			--jq ".[] | $rest | (\"comment on #\" + (.issue_url|split(\"/\")|last) + \" by \" + .user.login + \": \") as \$p | (.body // \"\") | $lines"
+		ghf api "repos/$repo/pulls/comments?per_page=100" --paginate \
+			--jq ".[] | $rest | (\"review comment on #\" + (.pull_request_url|split(\"/\")|last) + \" by \" + .user.login + \": \") as \$p | (.body // \"\") | $lines"
+		ghf api "repos/$repo/releases?per_page=100" --paginate \
+			--jq ".[] | (if .author.type == \"Bot\" then \"B\" else \"H\" end) as \$w | (\"release \" + .tag_name + \": \") as \$p | ((.name // \"\") + \"\n\" + (.body // \"\")) | $lines"
+		# An edited text keeps every earlier version in its edit history, which anyone can open:
+		# each revision not deleted is read too ("PR #12, revision of 2026-11-21 08:37 UTC: ...").
+		# The newest is the text itself, read above. Up to 100 revisions a text, the newest first.
+		ghf api "repos/$repo/issues?state=all&per_page=100" --paginate --jq '.[].node_id // empty' > "$tmp.ids"
+		ghf api "repos/$repo/issues/comments?per_page=100" --paginate --jq '.[].node_id // empty' >> "$tmp.ids"
+		ghf api "repos/$repo/pulls/comments?per_page=100" --paginate --jq '.[].node_id // empty' >> "$tmp.ids"
+		ids=(); while IFS= read -r id; do ids+=("$id"); done < "$tmp.ids"	# no mapfile: bash 3.2
+		q='query($ids: [ID!]!) { nodes(ids: $ids) { __typename
+			... on Issue { n: number } ... on PullRequest { n: number }
+			... on IssueComment { u: url } ... on PullRequestReviewComment { u: url }
+			... on Comment { author { __typename } userContentEdits(first: 100) { nodes { editedAt deletedAt diff } } } } }'
+		revs='.data.nodes[] | select(. != null)
+			| (if .__typename == "PullRequest" then "PR #\(.n)" elif .__typename == "Issue" then "issue #\(.n)"
+			   else .u | split("/") | last | split("#") | "comment on #\(.[0]) (\(.[1]))" end) as $i
+			| (if .author.__typename == "Bot" then "B" else "H" end) as $w
+			| (.userContentEdits.nodes // [])[1:][] | select(.deletedAt == null and .diff != null)
+			| ($i + ", revision of " + (.editedAt[0:16] | sub("T"; " ")) + " UTC: ") as $p | .diff | '"$lines"
+		for ((i = 0; i < ${#ids[@]}; i += 100)); do
+			args=()
+			for id in "${ids[@]:i:100}"; do args+=(-f "ids[]=$id"); done
+			ghf api graphql -f query="$q" "${args[@]}" --jq "$revs"
+		done
+	} > "$tmp"
+	scan "$repo" < <(awk 'substr($0, 1, 2) == "H\t" { print substr($0, 3) }' "$tmp")
+	scan "$repo" generic < <(awk 'substr($0, 1, 2) == "B\t" { print substr($0, 3) }' "$tmp")
+	what="the texts of $repo on GitHub"
+elif (($#)); then
 	for f in "$@"; do
 		[[ -f "$f" ]] || { echo "public-check: $f: no such file" >&2; exit 2; }
 		file "$f" "$f"

@@ -182,7 +182,7 @@ function probeSafeArea() {
 
 /**
  * Hand a file to the user: the share sheet on phones and tablets ("Save to Files"), a plain
- * download elsewhere (on the Mac the share sheet's Copy pasted the file twice into the Finder).
+ * download elsewhere (a desktop share sheet's Copy can paste the file twice).
  * @param {File} file
  * @returns {Promise<boolean>} false when the user closed the share sheet
  */

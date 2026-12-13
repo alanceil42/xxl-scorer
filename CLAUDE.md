@@ -10,7 +10,11 @@ player who codes.
   User-visible changes get a line under "## Unreleased" in CHANGELOG.md, in the same pull
   request. No `Claude-Session:` line and no session links in commits.
 - Before each commit: `bash tools/public-check.sh` (nothing private goes public; with a file
-  for a pull request's body or release notes: `bash tools/public-check.sh FILE`). Before
+  for a pull request's body or release notes: `bash tools/public-check.sh FILE`). Once a pull
+  request is up or a release is out: `bash tools/public-check.sh --github`, as tools may add to
+  a text after it was checked. A hit: rewrite, never push past it. An edited text keeps its old
+  version in GitHub's edit history, where --github reads it too: delete that revision on the
+  website. Before
   pushing also `bash tools/test.sh` (CI's suite and coverage gate, quiet output) and `bash
   tools/vendor.sh --check`. For changes to reading or merging screenshots, say in the pull
   request that the maintainer's real-screenshot tests run before the merge.
