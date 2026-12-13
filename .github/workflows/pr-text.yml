@@ -1,0 +1,29 @@
+# A pull request's title and text as GitHub has them, checked by tools/public-check.sh: tools
+# may add to a text after it was checked as a file (a footer naming who asked, a session link).
+# Runs again on every edit of the text. The text comes in through the environment, never into
+# the script itself. The maintainer's own terms aren't here: tools/public-check.sh --github
+# checks those on the maintainer's computer.
+name: pr-text
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  text:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Nothing private in the pull request's title and text
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n%s\n' "$TITLE" "$BODY" > "$RUNNER_TEMP/pr-text.md"
+          bash tools/public-check.sh "$RUNNER_TEMP/pr-text.md"
