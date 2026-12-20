@@ -8,6 +8,12 @@ collect under "Unreleased".
 
 ## Unreleased
 
+
+## 2.0 - 2026-12-20
+
+Game data from a current source, read as data only; a newer copy that lost data is held back.
+Self-hosters with the policy as a header: see the first line.
+
 - Self-hosting with the page's Content-Security-Policy as a header (contrib/nginx) and `"gm":
   "upstream"`: add `https://raw.githubusercontent.com/alexelgt/game_masters/` to its
   `connect-src`, as in contrib/nginx/xxl-scorer.conf, or the page can't fetch the game data.
