@@ -8,6 +8,9 @@ collect under "Unreleased".
 
 ## Unreleased
 
+- Self-hosting with the page's Content-Security-Policy as a header (contrib/nginx) and `"gm":
+  "upstream"`: add `https://raw.githubusercontent.com/alexelgt/game_masters/` to its
+  `connect-src`, as in contrib/nginx/xxl-scorer.conf, or the page can't fetch the game data.
 - The game data comes from alexelgt's game master by default (PokeMiners' has not been updated
   since August 2026): current megas, mega moves and moves. `"gmSource"` in config.json and
   `tools/build-gm.sh -s` pick the source.
