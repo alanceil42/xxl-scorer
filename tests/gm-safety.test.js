@@ -3,9 +3,16 @@
 // fields; and the check that holds back a copy that lost species or moved a figure too far.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { compactGameMaster, cleanCompactGm, compareGm, gameId, gmSource, GM_SOURCES, GM_URL, DEFAULT_GM_SOURCE } from '../src/core/gm.js';
 import { cleanText } from '../src/core/text.js';
 import { syntheticGameMaster, CPM } from './synthetic.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const mon = (tid, p) => ({ templateId: tid, data: { pokemonSettings: { pokedexHeightM: 1, pokedexWeightKg: 10, type: 'POKEMON_TYPE_FIRE', stats: { baseAttack: 100, baseDefense: 100, baseStamina: 100 }, ...p } } });
 
@@ -140,7 +147,7 @@ test('compareGm: species or moves gone and figures moved too far are problems, t
 	delete next.species.MR_FAKE;
 	next.species.NEWMON = next.species.FAKEON;
 	next.species.TESTMON.f[''][4] = 155;	// 150 → 155: a change
-	next.species.TESTMON.f.GIANT[5] = 300;	// 150 → 300: a problem
+	next.species.TESTMON.f.GIANT[5] = 300;	// 150 → 300: a problem (more than 50 %)
 	delete next.moves.EMBER_FAST;
 	next.moves.NEW_FAST = ['FIRE', 1, 1, 1];
 	next.moves.SPLASH_FAST = ['FIRE', 5, 0, 1730];
@@ -156,4 +163,53 @@ test('compareGm: species or moves gone and figures moved too far are problems, t
 	assert.deepEqual(compareGm(noMoves, old), { problems: [], changes: [] }, 'an old copy without moves: moves not compared');
 	const seven = { ...old, species: { ...old.species, A1: old.species.FAKEON, A2: old.species.FAKEON } };
 	assert.equal(compareGm(seven, { ...old, species: {} }).problems[0], '7 species gone: TESTMON, FAKEON, MR_FAKE, GOODMON, ODDMON and 2 more');
+});
+
+function haveJq() {
+	try { execFileSync('jq', ['--version']); return true; } catch { return false; }
+}
+
+test('tools/build-gm.sh: the hostile set as the JS compaction; sources by name; refuses what compareGm holds back', { skip: !haveJq() && 'jq not installed' }, () => {
+	const dir = mkdtempSync(join(tmpdir(), 'xxl-gm-safety-'));
+	const build = (...args) => spawnSync('bash', [join(root, 'tools/build-gm.sh'), ...args], { env: { ...process.env, MIN_SPECIES: '1' }, encoding: 'utf8' });
+	try {
+		const js = compactGameMaster(hostileGameMaster(), { minSpecies: 1 });
+		writeFileSync(join(dir, 'hostile.json'), JSON.stringify(hostileGameMaster()));
+		const out = join(dir, 'gm.json');
+		let r = build('-s', 'pokeminers', '-o', out, '-g', join(dir, 'hostile.json'));
+		assert.equal(r.status, 0, r.stderr);
+		const sh = JSON.parse(readFileSync(out, 'utf8'));
+		for (const k of ['v', 'coef', 'cpm', 'species', 'moves', 'upgrade', 'battle']) assert.deepEqual(sh[k], js[k], k);
+		assert.equal(sh.source.url, GM_SOURCES.pokeminers.url);
+		assert.equal({}.fam, undefined);
+		assert.equal(build('-s', 'nope', '-o', out, '-g', join(dir, 'hostile.json')).status, 1, 'an unknown source');
+
+		// a next game master that loses a species and a move, and moves figures too far
+		const next = hostileGameMaster().filter(t => !(t && (t.templateId === 'V9003_POKEMON_MR_FAKE' || t.templateId === 'V0001_MOVE_EMBER_FAST')));
+		const giant = next.find(t => t && t.templateId === 'V9001_POKEMON_TESTMON_GIANT');
+		giant.data = structuredClone(giant.data);
+		giant.data.pokemonSettings.stats.baseDefense = 300;
+		next.push({ templateId: 'V0002_MOVE_SPLASH_FAST', data: { moveSettings: { pokemonType: 'POKEMON_TYPE_FIRE', durationMs: 1730 } } });
+		next.splice(next.findIndex(t => t && t.templateId === 'V0002_MOVE_SPLASH_FAST'), 1);
+		writeFileSync(join(dir, 'next.json'), JSON.stringify(next));
+		const problems = compareGm(js, compactGameMaster(next, { minSpecies: 1 })).problems;
+		assert.equal(problems.length, 4, problems.join('\n'));
+		const before = readFileSync(out, 'utf8');
+		r = build('-s', 'pokeminers', '-o', out, '-g', join(dir, 'next.json'));
+		assert.equal(r.status, 3, r.stderr);
+		for (const p of problems) assert.ok(r.stderr.includes(`  ${p}\n`), `${p}\n${r.stderr}`);
+		assert.equal(readFileSync(out, 'utf8'), before, 'the last good file is kept');
+		r = build('-s', 'pokeminers', '-f', '-o', out, '-g', join(dir, 'next.json'));
+		assert.equal(r.status, 0, r.stderr);
+		assert.match(r.stderr, /Written anyway/);
+		// against another source's copy: the differences are listed, nothing held back
+		writeFileSync(out, before);
+		r = build('-o', out, '-g', join(dir, 'next.json'));
+		assert.equal(r.status, 0, r.stderr);
+		assert.match(r.stderr, /The source changed/);
+		for (const p of problems) assert.ok(r.stderr.includes(`  ${p}\n`), p);
+		assert.equal(JSON.parse(readFileSync(out, 'utf8')).species.MR_FAKE, undefined);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

@@ -95,10 +95,11 @@ const ID = /^[A-Z0-9_]{1,64}$/;
 /**
  * An id from the game data (species, form, move, mega, item, type) as a string, or null when it is
  * none: A-Z, 0-9 and _, at most 64 characters, so "__proto__", "constructor" and their like never
- * become a key. A whole number is taken as its digits (a few ids are numbers).
+ * become a key. A whole number is taken as its digits (a few ids are numbers), up to 2^53 - 1: jq
+ * writes bigger ones with an exponent, and tools/build-gm.sh must read them alike.
  */
 export function gameId(x) {
-	const s = typeof x === 'number' && Number.isInteger(x) && x >= 0 ? String(x) : x;
+	const s = Number.isSafeInteger(x) && x >= 0 ? String(x) : x;
 	return typeof s === 'string' && ID.test(s) ? s : null;
 }
 /** An id that is already a string (a compact file's): the same check, no conversion. */
@@ -555,8 +556,12 @@ export function cleanCompactGm(x) {
 	return out;
 }
 
-/** The bounds compareGm holds a new copy to: a change past both is a problem, not a change. */
-export const GM_BOUNDS = Object.freeze({ stat: [0.25, 10], power: [0.5, 20], energy: [0.5, 20], durationMs: [0.5, 1000] });
+/**
+ * The bounds compareGm holds a new copy to, [share of the old figure, points]: a change past both
+ * is a problem, not a change. Wide enough for the game's own rebalancing (a raid move from 70 to
+ * 130 power), so only a gross error holds a copy back.
+ */
+export const GM_BOUNDS = Object.freeze({ stat: [0.5, 10], power: [1, 40], energy: [1, 40], durationMs: [1, 1000] });
 const far = (a, b, [rel, abs]) => Math.abs(b - a) > Math.max(abs, rel * Math.abs(a));
 const few = ids => (ids.length > 5 ? `${ids.slice(0, 5).join(', ')} and ${ids.length - 5} more` : ids.join(', '));
 
@@ -564,7 +569,8 @@ const few = ids => (ids.length > 5 ? `${ids.slice(0, 5).join(', ')} and ${ids.le
  * What a new copy of the game data changes against the last good one. problems hold it back: a
  * species or move gone, a base stat or a move's figure moved by more than GM_BOUNDS allows (so
  * many points and so much of the old figure). changes are the rest, for an update note. Moves
- * only when both copies have them.
+ * only when both copies have them. Meant for two copies of one source: against another source's
+ * copy the problems are differences between the sources, and the caller lists them as changes.
  * @returns {{problems: string[], changes: string[]}}
  */
 export function compareGm(old, next) {
