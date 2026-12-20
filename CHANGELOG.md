@@ -8,6 +8,20 @@ collect under "Unreleased".
 
 ## Unreleased
 
+- Self-hosting with the page's Content-Security-Policy as a header (contrib/nginx) and `"gm":
+  "upstream"`: add `https://raw.githubusercontent.com/alexelgt/game_masters/` to its
+  `connect-src`, as in contrib/nginx/xxl-scorer.conf, or the page can't fetch the game data.
+- The game data comes from alexelgt's game master by default (PokeMiners' has not been updated
+  since August 2026): current megas, mega moves and moves. `"gmSource"` in config.json and
+  `tools/build-gm.sh -s` pick the source.
+- Game data is read as data only, from any source: ids and numbers are checked before they are
+  used, so a broken or hostile file can no longer write to the page's objects (a species named
+  `__proto__` could), and a stored, imported or self-hosted file is checked the same way.
+- A newer copy of the game data that lost species or moves, or moved a figure far more than the
+  game's own updates do, is held back: Settings says why and offers "Take it anyway";
+  `tools/build-gm.sh` keeps the last file unless `-f`.
+- gm.json carries moves, the power-up table, battle multipliers and each species' mega move and
+  second-move cost, for other tools.
 
 ## 1.16 - 2026-12-09
 

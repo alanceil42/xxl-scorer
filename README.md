@@ -132,8 +132,13 @@ template explains how to hide the catch location first.
 The repository contains **no game data, game texts, game images or screenshots from the game**
 (the pictures here show only xxl-scorer's own drawings and made-up Pokémon). Species data (sizes,
 base stats, level multipliers) and the game's texts (names, the "was caught" line) are fetched
-by your browser from [PokeMiners](https://github.com/PokeMiners)' public repositories on GitHub
-and kept on your device. This means your browser contacts GitHub (as any web page would that
+by your browser from public repositories on GitHub and kept on your device: the game master
+from [alexelgt/game_masters](https://github.com/alexelgt/game_masters) (by default; PokeMiners'
+has not been updated since August 2026) or [PokeMiners](https://github.com/PokeMiners), the
+texts from PokeMiners. Whatever the source, the file is read as data only: only the fields the
+page uses are kept, each checked, and a newer copy that lost species or moves, or changed a base
+stat or a move far more than the game's own updates do, is held back until you take it in
+Settings. This means your browser contacts GitHub (as any web page would that
 loads something from there). To avoid that, host it yourself with your own game data file (see
 below) or import a file in Settings. Background: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
@@ -178,8 +183,10 @@ not part of the repository, so an update never touches them: replace everything 
 Settings: `config.json` holds the defaults; `local/config.json`, if present, overrides any of
 them.
 
-- `"gm"`: `"upstream"` (default, PokeMiners via GitHub), the URL of a `gm.json`, or `"off"`
-  (only files imported by hand).
+- `"gm"`: `"upstream"` (default, the game master from `"gmSource"` via GitHub), the URL of a
+  `gm.json`, or `"off"` (only files imported by hand).
+- `"gmSource"`: where `"upstream"` gets the game master: `"alexelgt"` (default) or
+  `"pokeminers"`. tools/build-gm.sh takes the same names (`-s`).
 - `"gmCheckDays"`: how often the page asks for new game data, in days (default 7). The weekly
   default matches the showcase rhythm; much longer gains little, because Safari deletes a
   site's stored data after 7 days without a visit anyway.
@@ -241,4 +248,4 @@ game's text tables automatically.
 ## License
 
 Code: [MIT](LICENSE). Vendored files keep their own licenses (see `vendor/`). Game data is not
-part of this project; it is loaded at runtime from PokeMiners.
+part of this project; it is loaded at runtime from GitHub (see "Where the game data comes from").

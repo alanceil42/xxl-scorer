@@ -44,6 +44,23 @@ export function compactText(i18n) {
 	return { names, temp, caught, hp: kv.get('general_hp') || 'HP', kg: kv.get('general_kg') || 'kg', m: kv.get('general_m') || 'm' };
 }
 
+const DEX = /^\d{1,4}$/;
+const textOf = (s, n) => (typeof s === 'string' && s.length <= n ? s : null);
+const own = x => (x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : []);
+
+/**
+ * A text table from a compact file (a server's gm.json, an imported or stored one) as a fresh
+ * copy of what compactText writes, each value checked: strings of a bounded length under the
+ * keys compactText uses, nothing else.
+ */
+export function cleanText(t) {
+	const names = {}, temp = {}, caught = {};
+	for (const [k, v] of own(t && t.names)) if (DEX.test(k) && textOf(v, 100)) names[k] = v;
+	for (const [k, v] of own(t && t.temp)) if (DEX.test(k) && Array.isArray(v) && v.length <= 20 && v.every(x => textOf(x, 100))) temp[k] = v.slice();
+	for (const [k, v] of own(t && t.caught)) if (Object.hasOwn(CAUGHT, k) && textOf(v, 300)) caught[k] = v;
+	return { names, temp, caught, hp: textOf(t && t.hp, 20) ?? 'HP', kg: textOf(t && t.kg, 20) ?? 'kg', m: textOf(t && t.m, 20) ?? 'm' };
+}
+
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**

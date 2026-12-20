@@ -28,7 +28,7 @@ test('the engine\'s worker may start from a blob: URL only, and loads like the p
 	assert.equal(meta.get('worker-src'), 'blob:');
 	assert.equal(meta.get('img-src'), "'self' data:", 'thumbnails are embedded, nothing needs blob: images');
 	assert.equal(meta.get('script-src'), "'self' 'wasm-unsafe-eval'", 'no inline scripts, no eval');
-	assert.equal(meta.get('connect-src'), "'self' https://raw.githubusercontent.com/PokeMiners/");
+	assert.equal(meta.get('connect-src'), "'self' https://raw.githubusercontent.com/PokeMiners/ https://raw.githubusercontent.com/alexelgt/game_masters/");
 	assert.match(read('src/ui/ocr.js'), /workerBlobURL: true,/);
 });
 

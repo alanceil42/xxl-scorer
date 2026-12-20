@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compactGameMaster, formsOf, dexIndex, isCompactGm, familyOf, GM_VERSION } from '../src/core/gm.js';
+import { compactGameMaster, formsOf, dexIndex, isCompactGm, familyOf, GM_VERSION, GM_URL } from '../src/core/gm.js';
 import { compactText } from '../src/core/text.js';
 import { syntheticGameMaster, syntheticText, CPM } from './synthetic.js';
 
@@ -244,7 +244,7 @@ test('tools/build-gm.sh writes the same as the JS compaction', { skip: !haveJq()
 			{ env: { ...process.env, MIN_SPECIES: '1' }, stdio: 'pipe' });
 		const edgeSh = JSON.parse(readFileSync(join(dir, 'edge-gm.json'), 'utf8'));
 		const edgeJs = compactGameMaster(edgeGameMaster(), { minSpecies: 1 });
-		for (const k of ['v', 'coef', 'cpm', 'species']) assert.deepEqual(edgeSh[k], edgeJs[k], `edge: ${k}`);
+		for (const k of ['v', 'coef', 'cpm', 'species', 'moves', 'upgrade', 'battle']) assert.deepEqual(edgeSh[k], edgeJs[k], `edge: ${k}`);
 
 		writeFileSync(join(dir, 'latest.json'), JSON.stringify(syntheticGameMaster()));
 		writeFileSync(join(dir, 'i18n_english.json'), JSON.stringify(syntheticText('en')));
@@ -253,7 +253,8 @@ test('tools/build-gm.sh writes the same as the JS compaction', { skip: !haveJq()
 			'-g', join(dir, 'latest.json'), '-t', dir], { env: { ...process.env, MIN_SPECIES: '1' }, stdio: 'pipe' });
 		const sh = JSON.parse(readFileSync(join(dir, 'gm.json'), 'utf8'));
 		const js = compactGameMaster(syntheticGameMaster(), { minSpecies: 1 });
-		for (const k of ['v', 'coef', 'cpm', 'species']) assert.deepEqual(sh[k], js[k], k);
+		for (const k of ['v', 'coef', 'cpm', 'species', 'moves', 'upgrade', 'battle']) assert.deepEqual(sh[k], js[k], k);
+		assert.equal(sh.source.url, GM_URL, 'the default source, as gm.js');
 		assert.deepEqual(sh.text.en, compactText(syntheticText('en')));
 		assert.deepEqual(sh.text.de, compactText(syntheticText('de')));
 	} finally {

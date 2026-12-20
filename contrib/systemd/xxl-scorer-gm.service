@@ -10,7 +10,7 @@
 #   {"gm": "local/data/gm.json"}
 # The user may write local/data/ only: not the code, not local/config.json.
 [Unit]
-Description=Build xxl-scorer gm.json from PokeMiners' game master
+Description=Build xxl-scorer gm.json from the game master on GitHub
 Wants=network-online.target
 After=network-online.target
 
@@ -19,7 +19,10 @@ Type=oneshot
 User=xxl-scorer
 Group=xxl-scorer
 # build-gm.sh writes the new file next to the target and renames it into place only on success,
-# so a failed download or a format change keeps the last good gm.json.
+# so a failed download or a format change keeps the last good gm.json. It also keeps it (exit 3,
+# the reason in the journal) when the new one lost species or moves or moved a figure too far:
+# check the source, then run the line below once by hand with -f to take it anyway.
+# -s pokeminers picks PokeMiners' game master instead of alexelgt's.
 ExecStart=/opt/xxl-scorer/tools/build-gm.sh -l en -o /opt/xxl-scorer/local/data/gm.json
 WorkingDirectory=/opt/xxl-scorer/local/data
 ReadWritePaths=/opt/xxl-scorer/local/data

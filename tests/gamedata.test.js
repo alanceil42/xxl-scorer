@@ -3,8 +3,8 @@
 // fetch and the clock are stood in for; the game data is synthetic.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGameData, importGameData, dropImportedGameData } from '../src/ui/gamedata.js';
-import { GM_URL, compactGameMaster } from '../src/core/gm.js';
+import { loadGameData, importGameData, dropImportedGameData, takeHeldGameData } from '../src/ui/gamedata.js';
+import { GM_URL, GM_SOURCES, compactGameMaster } from '../src/core/gm.js';
 import { textUrl } from '../src/core/text.js';
 import { syntheticGameMaster, syntheticText } from './synthetic.js';
 
@@ -85,11 +85,11 @@ beforeEach(() => {
 	net = {};
 });
 
-test('first visit: game master and text table fetched from PokeMiners, compacted, kept', async () => {
+test('first visit: game master and text table fetched from the source, compacted, kept', async () => {
 	net = upstream();
 	const r = await loadGameData({ gm: 'upstream', lang: 'en' });
 	assert.equal(r.info.state, 'new');
-	assert.equal(r.info.source, 'PokeMiners (GitHub)');
+	assert.equal(r.info.source, 'alexelgt (GitHub)');
 	assert.equal(r.text.names['9001'], 'Testmon');
 	assert.equal(heightOf(r.gm), 1.0);
 	assert.deepEqual(fetched.map(f => f.url), [GM_URL, textUrl('en')]);
@@ -187,7 +187,7 @@ test('an imported game master is used instead of the source until it is dropped'
 	assert.deepEqual(fetched.map(f => f.url), [textUrl('en')], 'the text table still comes from the source');
 	assert.equal(heightOf((await loadGameData({}, { force: true })).gm), 1.0, 'Check for new game data: the source');
 	await dropImportedGameData();
-	assert.equal((await loadGameData({})).info.source, 'PokeMiners (GitHub)');
+	assert.equal((await loadGameData({})).info.source, 'alexelgt (GitHub)');
 	// a compact gm.json is taken as it is
 	const compact = compactGameMaster(bigGameMaster(1.3));
 	assert.equal(heightOf(await importGameData({ name: 'gm.json', text: async () => JSON.stringify(compact) })), 1.3);
@@ -230,4 +230,70 @@ test('a self-hosted file that is not a gm.json is refused', async () => {
 	net = { [url]: JSON.stringify({ ...compactGameMaster(bigGameMaster()), text: { en: {} } }), [`${HOST}other.json`]: JSON.stringify({ v: 1 }) };
 	await loadGameData({ gm: 'local/data/gm.json' });
 	await assert.rejects(loadGameData({ gm: 'other.json' }), /not a gm\.json/, 'also with a fresh copy of another gm.json stored');
+});
+
+/** bigGameMaster without one filler species: a copy that lost a species. */
+const lostOne = () => bigGameMaster().filter(t => t.templateId !== 'V0001_POKEMON_FILLER0');
+
+test('a new copy that lost a species is held back: the last good one stays until "Take it anyway"', async () => {
+	net = upstream();
+	await loadGameData({});
+	now += 8 * DAY;
+	net = upstream(lostOne());
+	let r = await loadGameData({});
+	assert.equal(r.info.state, 'held');
+	assert.deepEqual(r.info.held.problems, ['1 species gone: FILLER0']);
+	assert.ok(r.gm.species.FILLER0, 'the last good copy in use');
+	now += DAY;
+	r = await loadGameData({}, { force: true });
+	assert.equal(r.info.state, 'held', 'the source still offers it: still held');
+	assert.equal((await loadGameData({})).info.held.problems.length, 1, 'said on every load');
+	assert.equal(await takeHeldGameData({}), true);
+	r = await loadGameData({});
+	assert.equal(r.gm.species.FILLER0, undefined, 'taken');
+	assert.equal(r.info.held, undefined);
+	assert.deepEqual(r.info.override.problems, ['1 species gone: FILLER0'], 'for the debug report');
+	assert.equal(await takeHeldGameData({}), false, 'nothing held');
+});
+
+test('a held copy is dropped when the source offers a good one again; small changes are listed', async () => {
+	net = upstream();
+	await loadGameData({});
+	net = upstream(lostOne());
+	assert.equal((await loadGameData({}, { force: true })).info.state, 'held');
+	const gm = bigGameMaster();
+	gm.find(t => t.templateId === 'V0002_POKEMON_FILLER1').data.pokemonSettings.stats.baseAttack = 105;
+	net = upstream(gm);
+	const r = await loadGameData({}, { force: true });
+	assert.equal(r.info.state, 'updated');
+	assert.deepEqual(r.info.changes, ['FILLER1 attack 100 → 105']);
+	assert.equal(r.info.held, undefined);
+});
+
+test('another source (config.json "gmSource"): starts fresh, its differences listed, nothing held', async () => {
+	net = upstream();
+	await loadGameData({});
+	net = { [GM_SOURCES.pokeminers.url]: JSON.stringify(lostOne()), [textUrl('en')]: JSON.stringify(syntheticText('en')) };
+	const r = await loadGameData({ gmSource: 'pokeminers' });
+	assert.equal(r.info.state, 'new');
+	assert.equal(r.info.source, 'PokeMiners (GitHub)');
+	assert.deepEqual(r.info.changes, ['1 species gone: FILLER0']);
+	assert.equal(r.gm.source.url, GM_SOURCES.pokeminers.url);
+});
+
+test('a stored copy is checked again on every load: hostile fields dropped, a broken one counts as none', async () => {
+	net = upstream();
+	await loadGameData({});
+	const store = idb.stores.get('kv');
+	const c = store.get('gm');
+	c.data.species.TESTMON.f.EVIL = [1, 1, 1, 1, 1, 1, 1, '<img src=x onerror=alert(1)>', 1, 1];
+	c.data.species.TESTMON.extra = 'x';
+	store.set('gm', c);
+	let r = await loadGameData({});
+	assert.equal(r.info.state, 'fresh');
+	assert.equal(r.gm.species.TESTMON.f.EVIL, undefined);
+	assert.equal(r.gm.species.TESTMON.extra, undefined);
+	store.set('gm', { ...c, data: { v: 2 } });
+	r = await loadGameData({});
+	assert.equal(r.info.state, 'new', 'fetched again');
 });

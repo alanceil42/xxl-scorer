@@ -92,9 +92,9 @@ the candidates. What is left:
 
 Code: src/core/gm.js, src/core/text.js, src/ui/gamedata.js.
 
-Species sizes, base stats and the game's texts come from PokeMiners' game master and text
-tables on GitHub, fetched by your browser about once a week, compacted (about 95 KB) and kept
-on your device. Nothing from the game is in this repository; tools/build-gm.sh can build the
+Species sizes, base stats and the game's texts come from a game master (alexelgt's or
+PokeMiners') and PokeMiners' text tables on GitHub, fetched by your browser about once a week,
+compacted (about 95 KB), checked field by field and kept on your device. Nothing from the game is in this repository; tools/build-gm.sh can build the
 same file on a server instead.
 
 
