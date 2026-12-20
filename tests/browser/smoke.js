@@ -5,7 +5,7 @@
 // The text recognition engine reading a drawn image, under the page's CSP, loading only from the site,
 // with screenshots decoded in a worker or on the page: the same pixels, the same readings.
 // Fails on any Content-Security-Policy violation, any error in the console or the page, and
-// any request to somewhere other than the site itself and PokeMiners on GitHub.
+// any request to somewhere other than the site itself and the game data sources on GitHub.
 //
 // Not part of npm test: it needs playwright-core and Chrome. CI installs playwright-core
 // without saving it (no browser download) and uses the runner's Chrome. Locally:
@@ -33,7 +33,8 @@ import { syntheticGameMaster, syntheticText, CPM } from '../synthetic.js';
 import { encodePng, iccpDisplayP3 } from '../lib/png.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PM = 'https://raw.githubusercontent.com/PokeMiners/';
+// the game data sources (GM_SOURCES in src/core/gm.js) and PokeMiners' text tables
+const GH = ['https://raw.githubusercontent.com/PokeMiners/', 'https://raw.githubusercontent.com/alexelgt/game_masters/'];
 
 // ---------- the site: the repository's files, plus a site's own settings and game data in local/ ----------
 
@@ -114,7 +115,7 @@ async function open(width, opts = {}) {
 	page.on('request', r => {
 		const url = r.url();
 		if (/^(data|blob):/.test(url)) return;	// not a request to anywhere
-		if (!url.startsWith(base) && !url.startsWith(PM)) problems.push(`request: ${url}`);
+		if (!url.startsWith(base) && !GH.some(p => url.startsWith(p))) problems.push(`request: ${url}`);
 	});
 	// the page asks nothing in a dialog: deleting acts at once and offers Undo
 	page.on('dialog', d => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });

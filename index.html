@@ -6,8 +6,9 @@
 	<meta name="color-scheme" content="light dark">
 	<!-- the page has its own dark mode; Dark Reader would invert it and ignore the system setting -->
 	<meta name="darkreader-lock">
-	<!-- What the page may load: its own files, and the game data from PokeMiners on GitHub,
-	     nothing else on raw.githubusercontent.com. The text recognition engine's worker starts
+	<!-- What the page may load: its own files, and the game data from PokeMiners or the game
+	     master of alexelgt on GitHub (config.json "gmSource"), nothing else on
+	     raw.githubusercontent.com. The text recognition engine's worker starts
 	     from a blob: URL (worker-src), so this policy covers it too; no worker may start from a
 	     file of the site, which on a host without headers would run under no policy at all.
 	     Images: the site's own and the embedded thumbnails (data:). A self-hosted gm.json on
@@ -16,7 +17,7 @@
 	     page refuses to run in a frame (src/ui/app.js). -->
 	<!-- no Referer to GitHub when fetching the game data: it would name this site's URL -->
 	<meta name="referrer" content="no-referrer">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self' https://raw.githubusercontent.com/PokeMiners/; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self' https://raw.githubusercontent.com/PokeMiners/ https://raw.githubusercontent.com/alexelgt/game_masters/; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 	<meta name="description" content="Pokémon GO size showcase calculator: drop in your screenshots, get every Pokémon's showcase score, any day of the week. Runs in your browser; nothing uploaded.">
 	<title>xxl-scorer: Pokémon GO size showcase scores from screenshots</title>
 	<!-- the link preview in chats and on Reddit; the image needs an absolute URL, so it is the
@@ -122,6 +123,8 @@
 		<dl class="facts">
 			<dt>Game language</dt><dd>English <span class="muted">(more need a rules file, see the README)</span></dd>
 			<dt>Game data</dt><dd id="gm-status">Not loaded</dd>
+			<dd id="gm-held" hidden><span id="gm-held-text"></span>
+				<button class="btn" id="gm-take" type="button">Take it anyway</button></dd>
 			<dt>Stored here</dt><dd id="store-status">–</dd>
 		</dl>
 		<label class="field">Name to copy

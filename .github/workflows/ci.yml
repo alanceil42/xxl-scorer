@@ -1,4 +1,4 @@
-# Public tests and a smoke test of the page in Chrome on every push. Weekly: does PokeMiners'
+# Public tests and a smoke test of the page in Chrome on every push. Weekly: does the default source's
 # game data still parse, and is there a newer tesseract.js? Both only report (a failed run sends
 # GitHub's usual email); nothing is updated or published. Actions are pinned by commit;
 # Dependabot (.github/dependabot.yml) proposes new ones.

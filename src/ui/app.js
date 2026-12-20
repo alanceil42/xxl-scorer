@@ -9,7 +9,7 @@ import { MODES, rowScore } from '../core/score.js';
 import { evolveOf, evolveEnd, endText, evolvedPairs, replacements, gainText, wayText, targetName } from '../core/evolve.js';
 import { SORTS, MENU, EVOLVE_SORTS, firstDir, isDefault, sortList, scoreRanks, afterKey } from '../core/sort.js';
 import { rows as rowStore, kv, newId, askPersist } from './db.js';
-import { loadGameData, importGameData, dropImportedGameData } from './gamedata.js';
+import { loadGameData, importGameData, dropImportedGameData, takeHeldGameData } from './gamedata.js';
 import { readerFor, startWorkers, poolSize, warmUp } from './ocr.js';
 import { evaluateRow } from './evalcache.js';
 import rulesEn from '../rules/en.js';
@@ -1399,6 +1399,11 @@ function renderSettings() {
 		const checked = i.checked ? new Date(i.checked).toLocaleString() : '?';
 		setStatus('#gm-status', `${n} species from ${i.source}, changed ${date}, checked ${checked}${i.error ? ` (last check failed: ${i.error})` : ''}`);
 	} else if (i && i.error) setStatus('#gm-status', `Not loaded: ${i.error}`);
+	// a newer copy held back (it lost species or moves, or moved a figure too far): said where the
+	// finger is, with the way through
+	const held = i && i.held;
+	$('#gm-held').hidden = !held;
+	if (held) setStatus('#gm-held-text', `Newer game data held back (${new Date(held.changed).toLocaleDateString()}): ${held.problems.slice(0, 3).join('; ')}${held.problems.length > 3 ? `; ${held.problems.length - 3} more` : ''}. Still using the copy above.`);
 	setStatus('#store-status', `${state.rows.length} Pokémon`);
 	const ticked = state.selecting ? state.selected.size : 0;
 	setStatus('#debug-scope', ticked ? `the ${ticked} ticked Pokémon` : `all ${state.rows.length} Pokémon`);
@@ -1536,6 +1541,7 @@ function wire() {
 		ev.currentTarget.setAttribute('aria-expanded', String(!s.hidden));
 	});
 	$('#gm-refresh').addEventListener('click', async () => { await dropImportedGameData(); await loadData(true); });
+	$('#gm-take').addEventListener('click', async () => { await takeHeldGameData(state.config); await loadData(false); });
 	$('#gm-import').addEventListener('change', async ev => {
 		const f = ev.target.files[0];
 		ev.target.value = '';
