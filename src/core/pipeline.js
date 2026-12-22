@@ -1,7 +1,7 @@
 // One screenshot → readings. Shared by the browser (src/ui/ocr.js) and the local tests.
 import { findBars } from './bars.js';
 import { REGIONS, boxOf, crop, thresholdWhiteText, thresholdDarkText, badgeText, findHpBar, statsBoxes, dropEdgeBlobs, cpDigits, isLucky, cardOffset, statsShift, findCpBox, yearPillText, cardColumn, columnOf } from './image.js';
-import { parseWords, parseCp, parseCrops, parseTypes, parseName, parseYearPill } from './read.js';
+import { parseWords, parseCp, parseCrops, parseTypes, parseName, parseYearPill, parseDate, findCatchRow } from './read.js';
 
 /**
  * Adapter around a tesseract.js worker.
@@ -44,14 +44,22 @@ export async function readScreenshot(img, source, engine, rules) {
 	const { x, w } = cardColumn(img.width, img.height);
 	const col = columnOf(img);
 	const words = (await engine.words(source)).map(wd => (x ? { ...wd, bbox: shift(wd.bbox, -x) } : wd));
-	const readings = parseWords(words, w, rules);
 	const bar = findHpBar(col);
+	const row = bar ? findCatchRow(words, w, bar.y + statsShift(col, bar)) : null;
+	// without the row's words: a place ("Little Rock") must not pass for a type label
+	const readings = parseWords(row ? row.rest : words, w, rules);
 	const lucky = bar ? isLucky(col, bar) : false;
 	const dy = bar ? cardOffset(col, bar, lucky) : 0;
 	await readCp(col, engine, readings, dy);
 	const bars = findBars(img, w);
 	readings.bars = bars ? bars.ivs : null;
 	await readCard(col, engine, rules, readings, bars, bar, lucky, dy);
+	// The "was caught" line first; the catch row's date only without one, and only when a close-up
+	// reads the same: a wrong date would keep two screenshots of one Pokémon apart.
+	if (row && !readings.caught) {
+		const box = statsBoxes(col, bar, statsShift(col, bar)).caughtDate;
+		if (parseDate(await engine.line(crop(col, box), '0123456789/.-')) === row.date) readings.caught = row.date;
+	}
 	readings.ms = Date.now() - t0;
 	return readings;
 }

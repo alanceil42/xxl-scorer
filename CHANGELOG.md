@@ -8,6 +8,9 @@ collect under "Unreleased".
 
 ## Unreleased
 
+- Ready for a card design some players see since December 2026: the catch date is also read from
+  the card's new row with the catch place, when the screenshot has no "was caught" line.
+
 
 ## 2.0 - 2026-12-20
 

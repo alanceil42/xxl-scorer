@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tesseractEngine, readScreenshot } from '../src/core/pipeline.js';
 import { HP_BAR_X0, pam } from '../src/core/image.js';
-import { makeRules } from '../src/core/read.js';
+import { makeRules, parseDate } from '../src/core/read.js';
 import { compactText } from '../src/core/text.js';
 import { syntheticText } from './synthetic.js';
 
@@ -66,7 +66,7 @@ const caughtLine = (date = '6/20/2026') => `This Testmon was caught on ${date} a
 // What each line read is for, by its character whitelist: the whitelists are part of how a
 // crop is read, so a changed one fails here rather than passing unnoticed.
 const KIND = {
-	'CP0123456789': 'cp', '0123456789': 'cpDigits', '': 'name', '0123456789/': 'pill', 'XSL': 'badge',
+	'CP0123456789': 'cp', '0123456789': 'cpDigits', '': 'name', '0123456789/': 'pill', '0123456789/.-': 'rowDate', 'XSL': 'badge',
 	'0123456789.,/ HP': 'hp', '0123456789.,kg': 'weight', '0123456789.,m': 'height', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ/ ': 'types',
 };
 
@@ -318,4 +318,38 @@ test('no HP bar found: name and year pill read, nothing positioned from the bar'
 	assert.equal(r.hp, 60);
 	assert.equal(r.lucky, undefined, 'unknown without the bar');
 	for (const k of ['hp', 'badge', 'weight', 'height', 'types']) assert.equal(engine.count(k), 0, k);
+});
+
+// The catch row (place and date on the card): words where it has them, W 600, the bar at 0.98 W
+const at = (text, x0, dy, x1 = x0 + 60) => ({ text, bbox: { x0, y0: Math.round((0.98 + dy) * W), x1, y1: Math.round((0.98 + dy) * W) + 12 } });
+const catchRow = (date, dy = 0) => [at('Little', 102, 0.39 + dy), at('Rock,', 200, 0.39 + dy), at(date, 102, 0.435 + dy, 208)];
+
+test('catch row on the card: its date without a "was caught" line, its place no type label', async () => {
+	const engine = fakeEngine([at('GRASS', 270, 0.24), ...catchRow('9/14/2026')], { name: ['Testmon'], rowDate: ['9/14/2026\n'], types: ['GRASS'] });
+	const r = await read(screen(), engine);
+	assert.equal(r.caught, '9/14/2026');
+	assert.deepEqual(r.types, ['GRASS'], 'Little Rock is a place');
+
+	const tagged = await read(screen({ tags: true }), fakeEngine(catchRow('2026-09-14', 0.089), { rowDate: ['2026-09-14'] }));
+	assert.equal(tagged.caught, '2026-09-14', 'a row of tags pushes it down');
+});
+
+test('catch row: nothing taken when the two reads differ, the date is elsewhere, or the line has it', async () => {
+	const differ = await read(screen(), fakeEngine(catchRow('9/14/2026'), { rowDate: ['9/11/2026'] }));
+	assert.equal(differ.caught, null);
+
+	for (const words of [[at('9/14/2026', 102, 0.60)], [at('9/14/2026', 300, 0.435)], [at('9/14/2026', 40, 0.435)], []]) {
+		const engine = fakeEngine(words, { rowDate: ['9/14/2026'] });
+		assert.equal((await read(screen(), engine)).caught, null);
+		assert.equal(engine.count('rowDate'), 0, 'no close-up without the row');
+	}
+
+	const engine = fakeEngine([...caughtLine('6/20/2026'), ...catchRow('9/14/2026')], { rowDate: ['9/14/2026'] });
+	assert.equal((await read(screen(), engine)).caught, '6/20/2026', 'the "was caught" line wins');
+	assert.equal(engine.count('rowDate'), 0);
+});
+
+test('parseDate: the game\'s numeric dates in any order, nothing else', () => {
+	for (const s of ['12/15/2026', '15/12/2026', '2026-12-15', '15.12.2026', '4/4/2016']) assert.equal(parseDate(` ${s}\n`), s);
+	for (const s of ['', null, '12/15/26', '15/15/2026', '0/4/2026', '12/32/2026', '12/15-2026', '4/4/2015', '8,139,223', '44/44', '2026-123-4']) assert.equal(parseDate(s), null, String(s));
 });

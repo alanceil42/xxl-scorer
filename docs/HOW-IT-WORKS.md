@@ -54,7 +54,8 @@ Code: src/core/image.js, read.js, pipeline.js; src/ui/ocr.js.
 - Regions are located in units of the screen's width, found from the HP bar (a green line),
   so phones of other shapes and cut screenshots read alike; an iPad is read as a 16:9 column.
 - Species and catch date come from the whole screenshot, matched with the game's own texts;
-  HP, weight, height, types and the size badge from close-ups.
+  HP, weight, height, types and the size badge from close-ups. Without a "was caught" line, the
+  date comes from the catch row on the card, if the design has one.
 - The CP is a cross-check: taken only when it fits bars, HP and level (or is a digit off).
 - A value the species can't have (a digit hidden by the sprite) is repaired and marked to
   check. Every value can be edited.
