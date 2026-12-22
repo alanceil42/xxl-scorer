@@ -98,6 +98,35 @@ export function parseCrops(t, rules) {
 	};
 }
 
+/** A numeric date as the game writes it in any client ("12/15/2026", "2026-12-15", "15.12.2026"), else null. */
+export function parseDate(s) {
+	const t = String(s || '').trim();
+	const m = /^(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})$/.exec(t);
+	if (!m) return null;
+	const [y, a, b] = m[1].length === 4 ? [m[1], m[3], m[4]] : [m[4], m[1], m[3]];
+	if (!/^20\d\d$/.test(y) || Number(y) < 2016 || a.length > 2 || b.length > 2) return null;
+	const lo = Math.min(a, b), hi = Math.max(a, b);
+	return lo >= 1 && lo <= 12 && hi <= 31 ? t : null;
+}
+
+/**
+ * The catch row: a design some players see since December 2026 has the catch place, and the date
+ * in small grey text under it, on the card itself, between the stats row and the stardust.
+ * Known from one screenshot (1080 × 2412); offsets are fractions of the width below the HP bar.
+ * Found by its date alone, in its place; without one there, the screenshot has no such row.
+ * @param {number} y0  the HP bar's row, moved down by the tags' shift (statsShift)
+ * @returns {{date: string, rest: Array} | null}  the date as read, and the words not in the row
+ */
+export function findCatchRow(words, width, y0) {
+	const at = w => ((w.bbox.y0 + w.bbox.y1) / 2 - y0) / width;
+	const hit = words.find(w => {
+		const x = w.bbox.x0 / width;
+		return x > 0.14 && x < 0.20 && Math.abs(at(w) - 0.444) < 0.02 && parseDate(w.text);
+	});
+	if (!hit) return null;
+	return { date: parseDate(hit.text), rest: words.filter(w => at(w) < 0.36 || at(w) > 0.47) };
+}
+
 /** Type names in the text of the type labels' crop ("DARK / NORMAL"); words cut off don't count. */
 export function parseTypes(s) {
 	const out = [];

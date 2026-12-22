@@ -211,6 +211,7 @@ export function statsBoxes(img, bar, shift = 0) {
 		height: box(0.70, 0.97, 0.172, 0.236),
 		badge: box(0.75, 0.93, 0.125, 0.172),
 		types: box(0.33, 0.67, 0.226, 0.271),
+		caughtDate: box(0.15, 0.45, 0.422, 0.466),
 	};
 }
 
