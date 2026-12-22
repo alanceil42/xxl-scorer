@@ -10,6 +10,8 @@ collect under "Unreleased".
 
 - Ready for a card design some players see since December 2026: the catch date is also read from
   the card's new row with the catch place, when the screenshot has no "was caught" line.
+- A weight one of the species' forms can have is no longer "corrected" to fit another form: a
+  Minior of 0.2 kg stays 0.2 kg instead of becoming 30.2 kg.
 
 
 ## 2.0 - 2026-12-20

@@ -561,3 +561,32 @@ test('evaluate: without the bars, forms the readings cannot tell apart all count
 	assert.equal(e.score.hi, Math.max(n.hi, h.hi));
 	assert.ok(h.hi < n.lo || n.hi < h.lo || e.score.hi - e.score.lo > n.hi - n.lo, 'wider than one form');
 });
+
+test('sizes as read decide between forms nothing else tells apart; a form the CP or bars name keeps its repair', () => {
+	// a species whose entry without a form has a heavy shell's weight, its forms the light core's
+	const shelled = structuredClone(gm);
+	const heavy = [...shelled.species.TESTMON.f['']], light = [...heavy];
+	light[ROW.W] = heavy[ROW.W] / 100;
+	light[ROW.WSD] = heavy[ROW.WSD] / 100;
+	shelled.species.TESTMON.f = { '': heavy, RED: light, BLUE: [...light] };
+	const c = makeContext(shelled, en);
+	const [a, d, s] = [heavy[ROW.ATK], heavy[ROW.DEF], heavy[ROW.STA]];
+	const m = levelTable(gm.cpm)[30].m;
+	const shot = { species: 'Testmon', cp: cpOf(heavy, 10, 12, 14, m), hp: hpOf(heavy, 14, m), height_m: 0.9, weight_kg: 0.2 };
+	assert.ok(a && d && s);
+
+	for (const r of [{ ...shot, bars: { a: 10, d: 12, s: 14 } }, shot, { ...shot, cp: null, hp: null }]) {
+		const e = evaluate(r, c);
+		assert.equal(e.weight_kg, 0.2);
+		assert.equal(e.form, 'BLUE');
+		assert.ok(!e.issues.some(i => i.code === 'size-guess'), 'nothing repaired');
+		assert.ok(!e.issues.some(i => i.msg.includes('Normal')), 'the heavy entry is no candidate');
+	}
+	// the heavy one's own weight stays its own
+	assert.equal(evaluate({ ...shot, weight_kg: 20 }, c).form, '');
+	// the forms' other stats rule them out: the heavy entry, its weight repaired as before
+	for (const f of ['RED', 'BLUE']) shelled.species.TESTMON.f[f][ROW.ATK] = 400;
+	const e = evaluate({ ...shot, bars: { a: 10, d: 12, s: 14 } }, c);
+	assert.equal(e.form, '');
+	assert.ok(e.issues.some(i => i.code === 'size-guess' || i.code === 'size'));
+});
