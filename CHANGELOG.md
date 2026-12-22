@@ -8,6 +8,11 @@ collect under "Unreleased".
 
 ## Unreleased
 
+
+## 2.1 - 2026-12-22
+
+Ready for a new card design in the game, and Minior keeps its weight.
+
 - Ready for a card design some players see since December 2026: the catch date is also read from
   the card's new row with the catch place, when the screenshot has no "was caught" line.
 - A weight one of the species' forms can have is no longer "corrected" to fit another form: a
