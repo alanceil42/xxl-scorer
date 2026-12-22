@@ -139,10 +139,16 @@ export function evaluate(reading, ctx, edits = {}) {
 	if (!userValues(edits) && hp && reads.length && megaFits(gm, id, reads, hp, bars) && !tried.some(t => reads.some(c => fitsRead(t.row, c, hp, bars, gm)))) {
 		return megaRow(res, id, ctx);
 	}
+	// Between forms nothing else tells apart, one that can have the sizes as read beats one they'd
+	// be repaired for: Minior's entry without a colour has the 40 kg of its rocky shell,
+	// the colours have 0.3 kg, and "0.2kg" is a real weight.
+	const repaired = t => !!(t.size.h?.fixed || t.size.w?.fixed);
 	// the type icons' labels (ROCK / GROUND) tell Alolan and other forms apart
-	const withHits = tried.filter(t => t.hits.length && t.plausible)
+	const ranked = tried.filter(t => t.hits.length && t.plausible)
 		.sort((a, b) => b.typesMatch - a.typesMatch || a.cpForced - b.cpForced || b.cpExact - a.cpExact || a.best - b.best);
-	let pick = withHits[0] || tried.find(t => t.plausible) || tried[0];
+	const withHits = ranked.filter(t => !repaired(t) || !ranked.some(u => !repaired(u) && sameRank(t, u)));
+	const usual = tried.find(t => t.plausible) || tried[0];
+	const pick = withHits[0] || (repaired(usual) && tried.find(t => t.plausible && !repaired(t) && t.typesMatch >= usual.typesMatch)) || usual;
 	if (withHits.length > 1 && sameRank(withHits[1], withHits[0]) && edits.form == null) {
 		issues.push({ code: 'form', msg: `Form unclear: ${withHits.map(t => formLabel(t.form) || 'Normal').join(' / ')}` });
 	}
